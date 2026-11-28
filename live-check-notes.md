@@ -48,3 +48,12 @@
 - First successful POST returns `{ ok, profile }` and sets `__Host-mecopay_jwt` with the client_id claim; later updates do not return the ID in JSON or mint/set another token. JWT is never stored in browser storage.
 - Deployment is active at version `ff0852ca-40b3-4c15-99f8-cf10fa86809f`, 100%. Live health is 200 and unauthenticated session is 401. No authenticated production write was attempted.
 - Correction is pushed to GitHub `main` at commit `a2219ddd9644a5205e46cf3704ed9333aed8c85c`; generated `cloudflare/motherwrite/dist/index.js` is included in the commit.
+
+
+## Dashboard profile follow-up (2026-11-28 21:00 UTC)
+
+- Found and fixed a dashboard gap: the Profile avatar showed only the Auth metadata avatar and had no upload control. Added an optional profile-photo upload/preview control; a selected image is sent with the profile save, stored as a private R2 object by MotherWrite, and later displayed through the authenticated `/media?kind=profile_image` route.
+- Found and fixed a subsequent-update UI blocker: the Save handler required the initial name/phone/NID/selfie fields every time. The form now requires them only until the complete required profile has been saved; afterwards a single profile field (including phone or web/social URL) or optional image can be saved without requiring NID/selfie re-upload. Worker remains authoritative: initial save still enforces required fields/files; later save accepts partial fields and validates a supplied phone/field.
+- Updated the same-origin multipart client to omit undefined values so callers can send one field without clearing unrelated profile fields. Explicitly supplied blank social fields continue to clear those fields.
+- Validation completed locally: `npx tsc --noEmit` for MotherWrite, Wrangler dry-run, `npm run build`, and `git diff --check` all passed. No Worker source changed in this follow-up, so the existing Worker version remains active; the website is Cloudflare Pages `mecopay`, connected to GitHub `main` with production deployments enabled. A push to `main` is the production rollout path.
+- Not yet authenticated-tested: avatar upload to production R2, first-save cookie/client_id claim, real Neon profile save, and a later one-field update. No user profile/KYC data was written in this follow-up.

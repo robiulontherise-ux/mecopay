@@ -344,6 +344,9 @@ export default function DashboardShell() {
   const [profilePhone, setProfilePhone] = useState<string>('');
   const [phoneType, setPhoneType] = useState<'whatsapp' | 'telegram' | 'both'>('whatsapp');
   const [nidNumber, setNidNumber] = useState<string>('');
+  const [profileImage, setProfileImage] = useState<string>('');
+  const profileImageInputRef = useRef<HTMLInputElement>(null);
+  const [hasSavedRequiredProfile, setHasSavedRequiredProfile] = useState(false);
   const [nidFrontImage, setNidFrontImage] = useState<string>('');
   const [nidBackImage, setNidBackImage] = useState<string>('');
   const [faceImage, setFaceImage] = useState<string>('');
@@ -863,6 +866,7 @@ export default function DashboardShell() {
             setProfilePhone(dbProf.phone || user.user_metadata?.phone || '');
             setPhoneType((dbProf.phone_type || user.user_metadata?.phone_type || 'whatsapp') as any);
             setNidNumber(dbProf.nid_number || '');
+            setProfileImage(dbProf.profile_image_key ? motherWriteMedia('profile_image') : user.user_metadata?.avatar_url || '');
             setNidFrontImage(dbProf.nid_front_key ? motherWriteMedia('nid_front') : '');
             setNidBackImage(dbProf.nid_back_key ? motherWriteMedia('nid_back') : '');
             setFaceImage(dbProf.selfie_key ? motherWriteMedia('selfie') : '');
@@ -872,6 +876,7 @@ export default function DashboardShell() {
             setSocialLi(dbProf.social_li || '');
             setSocialYt(dbProf.social_yt || '');
             const hasSubmittedDocs = !!(dbProf.nid_number || dbProf.nid_front_key || dbProf.selfie_key);
+            setHasSavedRequiredProfile(Boolean(dbProf.nid_number && dbProf.nid_front_key && dbProf.nid_back_key && dbProf.selfie_key));
             const vStatus = dbProf.verification_status === 'verified' ? 'verified' : dbProf.verification_status === 'rejected' ? 'rejected' : hasSubmittedDocs ? 'pending' : 'unverified';
             setVerificationStatus(vStatus as any);
             setIsFreelancer(Boolean(dbProf.is_freelancer));
@@ -887,6 +892,8 @@ export default function DashboardShell() {
           setIsFreelancer(false); setIsInfluencer(false);
           setProfileName(user.user_metadata?.full_name || '');
           setProfilePhone(user.user_metadata?.phone || '');
+          setProfileImage(user.user_metadata?.avatar_url || '');
+          setHasSavedRequiredProfile(false);
           setNidNumber(''); setWebsiteUrl(user.user_metadata?.website_url || '');
           setSocialFb(user.user_metadata?.social_fb || ''); setSocialInsta(user.user_metadata?.social_insta || '');
           setSocialLi(user.user_metadata?.social_li || ''); setSocialYt(user.user_metadata?.social_yt || '');
@@ -1330,20 +1337,25 @@ export default function DashboardShell() {
   const handleSaveProfile = async () => {
     setIsSavingProfile(true); setProfileMessage('');
     try {
-      if (!profileName.trim()) throw new Error(profileUiText('অনুগ্রহ করে আপনার পূর্ণ নাম প্রদান করুন', 'Please provide your full name'));
-      if (!/^\+[1-9]\d{7,14}$/.test(profilePhone.trim())) throw new Error(profileUiText('দেশের কোডসহ ফোন নম্বর দিন, যেমন +8801XXXXXXXXX', 'Use a phone number with country code, e.g. +8801XXXXXXXXX'));
-      if (!nidNumber.trim()) throw new Error(profileUiText('NID নম্বর বাধ্যতামূলক।', 'NID number is required.'));
-      if (!nidFrontImage || !nidBackImage || !faceImage) throw new Error(profileUiText('NID-এর দুই পাশ এবং লাইভ সেলফি আবশ্যক।', 'NID front, NID back, and live selfie are required.'));
+      if (!hasSavedRequiredProfile) {
+        if (!profileName.trim()) throw new Error(profileUiText('অনুগ্রহ করে আপনার পূর্ণ নাম প্রদান করুন', 'Please provide your full name'));
+        if (!/^\+[1-9]\d{7,14}$/.test(profilePhone.trim())) throw new Error(profileUiText('দেশের কোডসহ ফোন নম্বর দিন, যেমন +8801XXXXXXXXX', 'Use a phone number with country code, e.g. +8801XXXXXXXXX'));
+        if (!nidNumber.trim()) throw new Error(profileUiText('NID নম্বর বাধ্যতামূলক।', 'NID number is required.'));
+        if (!nidFrontImage || !nidBackImage || !faceImage) throw new Error(profileUiText('NID-এর দুই পাশ এবং লাইভ সেলফি আবশ্যক।', 'NID front, NID back, and live selfie are required.'));
+      }
       const result = await motherWriteProfile({
         name: profileName.trim(), phone: profilePhone.trim(), phone_type: phoneType, nid_number: nidNumber.trim(),
         website_url: websiteUrl.trim(), social_fb: socialFb.trim(), social_insta: socialInsta.trim(), social_li: socialLi.trim(), social_yt: socialYt.trim(),
         nid_front: nidFrontImage.startsWith('data:') ? await dataUrlToBlob(nidFrontImage) : null,
         nid_back: nidBackImage.startsWith('data:') ? await dataUrlToBlob(nidBackImage) : null,
-        selfie: faceImage.startsWith('data:') ? await dataUrlToBlob(faceImage) : null
+        selfie: faceImage.startsWith('data:') ? await dataUrlToBlob(faceImage) : null,
+        profile_image: profileImage.startsWith('data:') ? await dataUrlToBlob(profileImage) : null
       });
       if (nidFrontImage.startsWith('data:')) setNidFrontImage(motherWriteMedia('nid_front'));
       if (nidBackImage.startsWith('data:')) setNidBackImage(motherWriteMedia('nid_back'));
       if (faceImage.startsWith('data:')) setFaceImage(motherWriteMedia('selfie'));
+      if (profileImage.startsWith('data:')) setProfileImage(motherWriteMedia('profile_image'));
+      setHasSavedRequiredProfile(true);
       setNidNumber(nidNumber.trim()); setIsNidLocked(true); setVerificationStatus(result.profile?.verification_status === 'verified' ? 'verified' : 'pending');
       setIsIdentityLocked(false);
       showToast(profileUiText('প্রোফাইল MotherWrite-এ সফলভাবে সংরক্ষিত হয়েছে!', 'Profile saved successfully through MotherWrite!'), 'success');
@@ -1609,14 +1621,21 @@ export default function DashboardShell() {
             <div className="flex flex-col items-center mb-8">
               <div className="relative mb-3">
                 <div className="w-24 h-24 rounded-full bg-slate-800 border-2 border-emerald-500/50 flex items-center justify-center overflow-hidden shadow-inner">
-                  {user?.user_metadata?.avatar_url ? (
-                    <img src={user.user_metadata.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+                  {profileImage ? (
+                    <img src={profileImage} alt="Profile" className="w-full h-full object-cover" />
                   ) : (
                     <span className="text-3xl font-bold text-slate-400">{(profileName || user?.email || 'U').charAt(0).toUpperCase()}</span>
                   )}
                 </div>
               </div>
               
+              <div className="flex items-center gap-2">
+                <input ref={profileImageInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { handleCompressedImageUpload(e, setProfileImage); e.target.value = ''; }} />
+                <button type="button" onClick={() => profileImageInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700">
+                  <Upload className="h-3.5 w-3.5" /> {profileUiText('প্রোফাইল ছবি আপলোড (ঐচ্ছিক)', 'Upload profile photo (optional)')}
+                </button>
+                {profileImage.startsWith('data:') && <span className="text-xs text-emerald-400">{profileUiText('Save চাপলে আপলোড হবে', 'Will upload when you save')}</span>}
+              </div>
               <p className="text-sm font-medium text-slate-400 mb-1">{displayedLoginIdentifier}</p>
               <LocaleSwitcher variant="dark" className="mt-3 w-full max-w-xl justify-center" />
               <div className="mt-1">
