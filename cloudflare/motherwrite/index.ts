@@ -33,6 +33,9 @@ function json(body: unknown, status = 200, extra: HeadersInit = {}) {
   new Headers(extra).forEach((value, key) => headers.set(key, value));
   return new Response(JSON.stringify(body), { status, headers });
 }
+function normalizePhone(value: string) {
+  return value.trim().replace(/[\s().-]/g, '');
+}
 function b64uBytes(value: string) {
   const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4);
   const raw = atob(padded);
@@ -142,7 +145,7 @@ function writeCachedContext(sub: string, userId: string, profile: Profile | null
 async function saveProfile(request: Request, env: Env, claims: Claims) {
   const form = await request.formData();
   const name = text(form, 'name');
-  const phone = text(form, 'phone');
+  const phone = normalizePhone(text(form, 'phone'));
   const phoneType = text(form, 'phone_type');
   const nidNumber = text(form, 'nid_number');
   const websiteUrl = text(form, 'website_url') || null;
