@@ -375,12 +375,20 @@ export default function DashboardShell() {
   const [cameraError, setCameraError] = useState<string>('');
   const videoRef = useRef<HTMLVideoElement>(null);
   const liveCameraInputRef = useRef<HTMLInputElement>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
-    if (cameraOpen && cameraStream && videoRef.current) {
-      videoRef.current.srcObject = cameraStream;
-      videoRef.current.play().catch(e => console.warn("Video play error:", e));
-    }
+    const video = videoRef.current;
+    if (!cameraOpen || !cameraStream || !video) return;
+    video.srcObject = cameraStream;
+    video.play().catch((error) => {
+      console.warn('Live camera playback failed:', error);
+      setCameraLoading(false);
+      setCameraError('ক্যামেরার ভিডিও চালু হয়নি। ব্রাউজারের camera permission Allow করে আবার চেষ্টা করুন, অথবা ডিভাইস ক্যামেরা ব্যবহার করুন।');
+    });
+    return () => {
+      if (video.srcObject === cameraStream) video.srcObject = null;
+    };
   }, [cameraOpen, cameraStream]);
 
   // Admin KYC Review Modal States
@@ -1172,40 +1180,26 @@ export default function DashboardShell() {
         setCameraStream(null);
       }
 
-      if (!navigator?.mediaDevices?.getUserMedia) {
-        throw new Error("আপনার ব্রাউজারে সরাসরি ওয়েবক্যাম সমর্থন পাওয়া যায়নি");
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        throw new Error('Secure HTTPS camera access is unavailable in this browser');
       }
 
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      let stream: MediaStream | null = null;
-
+      const videoConstraints: MediaTrackConstraints = {
+        facingMode: { ideal: facing },
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      };
+      let stream: MediaStream;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: isMobile ? { facingMode: { ideal: facing } } : true,
-          audio: false
-        });
-      } catch (err1: any) {
-        console.warn("First camera attempt failed:", err1);
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-        } catch (err2: any) {
-          console.warn("Second camera attempt failed:", err2);
-          throw err1;
-        }
+        stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+      } catch (firstError) {
+        console.warn('Requested-facing camera attempt failed; trying any available camera:', firstError);
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
 
-      if (!stream) throw new Error("ক্যামেরা থেকে ভিডিও সিগন্যাল পাওয়া যায়নি");
-
+      cameraStreamRef.current = stream;
       setCameraStream(stream);
-      setCameraLoading(false);
       setCameraError('');
-
-      setTimeout(() => {
-        if (videoRef.current && stream) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(e => console.warn("Video play error:", e));
-        }
-      }, 50);
     } catch (err: any) {
       console.warn("Live WebRTC camera error:", err);
       setCameraLoading(false);
@@ -1222,10 +1216,11 @@ export default function DashboardShell() {
   };
 
   const stopLiveCamera = () => {
-    if (cameraStream) {
-      cameraStream.getTracks().forEach(t => t.stop());
-      setCameraStream(null);
-    }
+    const stream = cameraStreamRef.current || cameraStream;
+    stream?.getTracks().forEach(t => t.stop());
+    cameraStreamRef.current = null;
+    setCameraStream(null);
+    if (videoRef.current) videoRef.current.srcObject = null;
     setCameraOpen(false);
     setCameraTarget(null);
   };
@@ -1240,33 +1235,31 @@ export default function DashboardShell() {
           cameraStream.getTracks().forEach(t => t.stop());
           setCameraStream(null);
         }
-        let stream: MediaStream | null = null;
+        let stream: MediaStream;
         try {
           stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: nextFacing } },
+            video: { facingMode: { ideal: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 } },
             audio: false
           });
         } catch {
           stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         }
+        cameraStreamRef.current = stream;
         setCameraStream(stream);
-        setCameraLoading(false);
-        setTimeout(() => {
-          if (videoRef.current && stream) {
-            videoRef.current.srcObject = stream;
-            videoRef.current.play().catch(e => console.warn("Video play error:", e));
-          }
-        }, 100);
       } catch (e) {
         setCameraLoading(false);
         console.warn("Could not switch camera", e);
+        setCameraError('এই ক্যামেরাটি চালু করা যায়নি। অন্য ক্যামেরা নির্বাচন করে আবার চেষ্টা করুন।');
       }
     }
   };
 
   const capturePhotoFromCamera = () => {
-    if (!videoRef.current) return;
     const video = videoRef.current;
+    if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+      setCameraError('ক্যামেরার ভিডিও এখনো প্রস্তুত হয়নি। ভিডিও দেখা গেলে আবার ছবি তুলুন।');
+      return;
+    }
     const canvas = document.createElement('canvas');
     let width = video.videoWidth || 1280;
     let height = video.videoHeight || 720;
@@ -4606,6 +4599,9 @@ export default function DashboardShell() {
                     autoPlay
                     playsInline
                     muted
+                    onLoadedMetadata={() => setCameraLoading(false)}
+                    onPlaying={() => setCameraLoading(false)}
+                    onError={() => { setCameraLoading(false); setCameraError('ক্যামেরা ভিডিও পাওয়া যায়নি। আবার চেষ্টা করুন বা ডিভাইস ক্যামেরা ব্যবহার করুন।'); }}
                     className={`w-full h-full object-cover ${cameraFacing === 'user' ? '-scale-x-100' : ''}`}
                   />
                   {/* Frame Overlay Guide */}
@@ -4631,7 +4627,8 @@ export default function DashboardShell() {
               <button
                 type="button"
                 onClick={capturePhotoFromCamera}
-                className="flex-1 flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-900/30 transition-all active:scale-95"
+                disabled={cameraLoading || !cameraStream || Boolean(cameraError)}
+                className="flex-1 flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-900/30 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Camera className="w-4 h-4" /> ছবি তুলুন (Capture)
               </button>
