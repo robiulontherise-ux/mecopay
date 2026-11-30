@@ -70,24 +70,20 @@ function originHeaders(request: Request, env: Env): HeadersInit {
   }
   return headers;
 }
-function parseSubject(sub: string) {
-  const [provider, ...rest] = sub.split(':');
-  const accountId = rest.join(':');
-  if (!provider || !accountId || !['email', 'google', 'telegram'].includes(provider)) throw new Error('IDENTITY_MAPPING_NOT_FOUND');
-  return { provider, accountId };
+function clientIdFromClaims(claims: Claims) {
+  if (typeof claims.client_id !== 'string' || !claims.client_id.trim()) throw new Error('CLIENT_ID_REQUIRED');
+  return claims.client_id.trim();
 }
 async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identity> {
-  const { provider, accountId } = parseSubject(claims.sub);
-  const rows = await sql`select u.id as user_id, u.email as user_email,
+  const clientId = clientIdFromClaims(claims);
+  const rows = await sql`select p.id as user_id, p.email as user_email,
       p.id as profile_id, p.name, p.email, p.phone, p.phone_type,
       p.verification_status, p.rejection_reason, p.nid_number,
       p.nid_front_key, p.nid_back_key, p.selfie_key, p.profile_image_key,
       p.website_url, p.social_fb, p.social_insta, p.social_li, p.social_yt
-    from mecopay_auth.account a
-    join mecopay_auth."user" u on u.id = a."userId"
-    left join mecopay_heart.profiles p on p.id = u.id
-    where a."providerId" = ${provider} and a."accountId" = ${accountId} limit 1`;
-  if (!rows[0]?.user_id) throw new Error('IDENTITY_MAPPING_NOT_FOUND');
+    from mecopay_heart.profiles p
+    where p.id = ${clientId} limit 1`;
+  if (!rows[0]?.user_id) throw new Error('PROFILE_NOT_FOUND');
   const row = rows[0];
   const profile: Profile | null = row.profile_id ? {
     id: String(row.profile_id), name: row.name, email: row.email, phone: row.phone, phone_type: row.phone_type,
@@ -104,12 +100,10 @@ async function getIdentity(env: Env, claims: Claims) {
 }
 async function session(request: Request, env: Env, claims: Claims) {
   const identity = await getIdentity(env, claims);
-  if (claims.client_id && String(claims.client_id) !== identity.userId) return json({ error: 'FORBIDDEN' }, 403, originHeaders(request, env));
   return json(identity.profile, 200, originHeaders(request, env));
 }
 async function media(request: Request, env: Env, claims: Claims) {
   const identity = await getIdentity(env, claims);
-  if (claims.client_id && String(claims.client_id) !== identity.userId) return new Response('Forbidden', { status: 403, headers: originHeaders(request, env) });
   if (!identity.profile || String(identity.profile.id) !== identity.userId) return new Response('Not found', { status: 404, headers: originHeaders(request, env) });
   const kind = new URL(request.url).searchParams.get('kind');
   const key = kind === 'nid_front' ? identity.profile.nid_front_key : kind === 'nid_back' ? identity.profile.nid_back_key : kind === 'selfie' ? identity.profile.selfie_key : kind === 'profile_image' ? identity.profile.profile_image_key : null;
@@ -132,7 +126,7 @@ export default {
     if (!url.pathname.startsWith('/api/mother-read/')) return json({ error: 'NOT_FOUND' }, 404, headers);
     if (request.method !== 'GET') return json({ error: 'METHOD_NOT_ALLOWED' }, 405, headers);
     let claims: Claims;
-    try { claims = await verifyJwt(cookieToken(request), env); } catch { return json({ error: 'UNAUTHENTICATED' }, 401, headers); }
+    try { claims = await verifyJwt(cookieToken(request), env); clientIdFromClaims(claims); } catch { return json({ error: 'UNAUTHENTICATED' }, 401, headers); }
     try {
       if (url.pathname === '/api/mother-read/session') return await session(request, env, claims);
       if (url.pathname === '/api/mother-read/media') return await media(request, env, claims);
