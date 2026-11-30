@@ -867,7 +867,7 @@ export default function DashboardShell() {
       // Load profile through the authenticated MotherWrite read path only.
       const fetchUserProfile = async () => {
         try {
-          const sessionResponse = await fetch('/api/mother-write/session', { credentials: 'include' });
+          const sessionResponse = await fetch('/api/mother-read/session', { credentials: 'include', cache: 'no-store' });
           const dbProf = sessionResponse.ok ? await sessionResponse.json() : null;
           if (dbProf && isMounted) {
             setProfileName(dbProf.name || user.user_metadata?.full_name || '');

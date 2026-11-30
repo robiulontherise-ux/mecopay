@@ -43,5 +43,5 @@ export async function motherWriteProfile(input: MotherWriteProfileInput): Promis
 }
 
 export function motherWriteMedia(kind: 'nid_front' | 'nid_back' | 'selfie' | 'profile_image') {
-  return `/api/mother-write/media?kind=${encodeURIComponent(kind)}`;
+  return `/api/mother-read/media?kind=${encodeURIComponent(kind)}`;
 }
