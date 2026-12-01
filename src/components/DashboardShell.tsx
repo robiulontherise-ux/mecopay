@@ -351,20 +351,17 @@ export default function DashboardShell() {
   const [nidBackImage, setNidBackImage] = useState<string>('');
   const [faceImage, setFaceImage] = useState<string>('');
   const [isNidLocked, setIsNidLocked] = useState(false);
-  const [websiteUrl, setWebsiteUrl] = useState<string>('');
-  const [socialFb, setSocialFb] = useState<string>('');
-  const [socialInsta, setSocialInsta] = useState<string>('');
-  const [socialLi, setSocialLi] = useState<string>('');
-  const [socialYt, setSocialYt] = useState<string>('');
+  const [profileCountry, setProfileCountry] = useState<string>('');
+  const [profileLanguage, setProfileLanguage] = useState<string>('');
   const [isIdentityLocked, setIsIdentityLocked] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState('');
-  const [verificationStatus, setVerificationStatus] = useState<'unverified' | 'pending' | 'verified' | 'rejected' | 'banned'>('unverified');
+  const [verificationStatus, setVerificationStatus] = useState<'unverified' | 'under_review' | 'verified' | 'rejected' | 'banned'>('unverified');
   const [isFreelancer, setIsFreelancer] = useState(false);
   const [isInfluencer, setIsInfluencer] = useState(false);
   const [hasTeleSalesAccess, setHasTeleSalesAccess] = useState(false);
   const [rejectionReason, setRejectionReason] = useState<string>('');
-  const isDashboardUnlocked = verificationStatus === 'pending' || verificationStatus === 'verified' || isAdmin;
+  const isDashboardUnlocked = verificationStatus === 'under_review' || verificationStatus === 'verified' || isAdmin;
 
   // Live Camera Capture States
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -870,29 +867,31 @@ export default function DashboardShell() {
           const sessionResponse = await fetch('/api/mother-read/session', { credentials: 'include', cache: 'no-store' });
           const dbProf = sessionResponse.ok ? await sessionResponse.json() : null;
           if (dbProf && isMounted) {
+            // Mother Read returns client-safe fields only: no NID, KYC keys or social links.
+            const rawStatus = dbProf.verification_status;
+            const vStatus = rawStatus === 'verified' ? 'verified'
+              : rawStatus === 'rejected' ? 'rejected'
+              : (rawStatus === 'under_review' || rawStatus === 'pending') ? 'under_review'
+              : 'unverified';
+            const submitted = vStatus !== 'unverified';
             setProfileName(dbProf.name || user.user_metadata?.full_name || '');
             setProfilePhone(dbProf.phone || user.user_metadata?.phone || '');
             setPhoneType((dbProf.phone_type || user.user_metadata?.phone_type || 'whatsapp') as any);
-            setNidNumber(dbProf.nid_number || '');
+            const countryMatch = dbProf.country ? countries.find((c: any) => c.name === dbProf.country) : null;
+            setProfileCountry(countryMatch?.code || dbProf.country || '');
+            setProfileLanguage(dbProf.language || '');
+            if (countryMatch?.code) setSelectedCountry(countryMatch.code);
             setProfileImage(dbProf.profile_image_key ? motherWriteMedia('profile_image') : user.user_metadata?.avatar_url || '');
-            setNidFrontImage(dbProf.nid_front_key ? motherWriteMedia('nid_front') : '');
-            setNidBackImage(dbProf.nid_back_key ? motherWriteMedia('nid_back') : '');
-            setFaceImage(dbProf.selfie_key ? motherWriteMedia('selfie') : '');
-            setWebsiteUrl(dbProf.website_url || '');
-            setSocialFb(dbProf.social_fb || '');
-            setSocialInsta(dbProf.social_insta || '');
-            setSocialLi(dbProf.social_li || '');
-            setSocialYt(dbProf.social_yt || '');
-            const hasSubmittedDocs = !!(dbProf.nid_number || dbProf.nid_front_key || dbProf.selfie_key);
-            setHasSavedRequiredProfile(Boolean(dbProf.nid_number && dbProf.nid_front_key && dbProf.nid_back_key && dbProf.selfie_key));
-            const vStatus = dbProf.verification_status === 'verified' ? 'verified' : dbProf.verification_status === 'rejected' ? 'rejected' : hasSubmittedDocs ? 'pending' : 'unverified';
+            setNidNumber('');
+            setNidFrontImage('');
+            setNidBackImage('');
+            setFaceImage('');
+            setHasSavedRequiredProfile(submitted);
             setVerificationStatus(vStatus as any);
-            setIsFreelancer(Boolean(dbProf.is_freelancer));
-            setIsInfluencer(Boolean(dbProf.is_influencer));
             setRejectionReason(dbProf.rejection_reason || '');
             setIsIdentityLocked(vStatus === 'verified');
-            setIsNidLocked(!!dbProf.nid_number);
-            if (vStatus === 'verified' || vStatus === 'pending') { setActiveTab('brand'); setActiveSubMenu('Dashboard'); }
+            setIsNidLocked(submitted);
+            if (submitted) { setActiveTab('brand'); setActiveSubMenu('Dashboard'); }
             return;
           }
         } catch (e) { console.warn('Could not load MotherWrite profile', e); }
@@ -902,9 +901,9 @@ export default function DashboardShell() {
           setProfilePhone(user.user_metadata?.phone || '');
           setProfileImage(user.user_metadata?.avatar_url || '');
           setHasSavedRequiredProfile(false);
-          setNidNumber(''); setWebsiteUrl(user.user_metadata?.website_url || '');
-          setSocialFb(user.user_metadata?.social_fb || ''); setSocialInsta(user.user_metadata?.social_insta || '');
-          setSocialLi(user.user_metadata?.social_li || ''); setSocialYt(user.user_metadata?.social_yt || '');
+          setNidNumber('');
+          setNidFrontImage(''); setNidBackImage(''); setFaceImage('');
+          setProfileCountry(''); setProfileLanguage('');
         }
       };
       fetchUserProfile();
@@ -1333,24 +1332,32 @@ export default function DashboardShell() {
       if (!hasSavedRequiredProfile) {
         if (!profileName.trim()) throw new Error(profileUiText('অনুগ্রহ করে আপনার পূর্ণ নাম প্রদান করুন', 'Please provide your full name'));
         if (!/^\+[1-9]\d{7,14}$/.test(profilePhone.trim())) throw new Error(profileUiText('দেশের কোডসহ ফোন নম্বর দিন, যেমন +8801XXXXXXXXX', 'Use a phone number with country code, e.g. +8801XXXXXXXXX'));
+        if (!profileCountry.trim()) throw new Error(profileUiText('দেশ নির্বাচন করুন।', 'Please select your country.'));
+        if (!profileLanguage.trim()) throw new Error(profileUiText('ভাষা নির্বাচন করুন।', 'Please select your language.'));
+        if (!profileImage || !profileImage.startsWith('data:')) throw new Error(profileUiText('প্রোফাইল ছবি আপলোড করুন।', 'Please upload a profile picture.'));
         if (!nidNumber.trim()) throw new Error(profileUiText('NID নম্বর বাধ্যতামূলক।', 'NID number is required.'));
         if (!nidFrontImage || !nidBackImage || !faceImage) throw new Error(profileUiText('NID-এর দুই পাশ এবং লাইভ সেলফি আবশ্যক।', 'NID front, NID back, and live selfie are required.'));
+      } else if (!profileImage) {
+        throw new Error(profileUiText('প্রোফাইল ছবি বাধ্যতামূলক।', 'Profile picture is required.'));
       }
       const result = await motherWriteProfile({
-        name: profileName.trim(), phone: profilePhone.trim(), phone_type: phoneType, nid_number: nidNumber.trim(),
-        website_url: websiteUrl.trim(), social_fb: socialFb.trim(), social_insta: socialInsta.trim(), social_li: socialLi.trim(), social_yt: socialYt.trim(),
-        nid_front: nidFrontImage.startsWith('data:') ? await dataUrlToBlob(nidFrontImage) : null,
-        nid_back: nidBackImage.startsWith('data:') ? await dataUrlToBlob(nidBackImage) : null,
-        selfie: faceImage.startsWith('data:') ? await dataUrlToBlob(faceImage) : null,
+        name: profileName.trim(), phone: profilePhone.trim(), phone_type: phoneType,
+        country: (countries.find((c: any) => c.code === profileCountry)?.name || profileCountry).trim(),
+        language: profileLanguage.trim(), nid_number: nidNumber.trim(),
+        nid_front: !hasSavedRequiredProfile && nidFrontImage.startsWith('data:') ? await dataUrlToBlob(nidFrontImage) : null,
+        nid_back: !hasSavedRequiredProfile && nidBackImage.startsWith('data:') ? await dataUrlToBlob(nidBackImage) : null,
+        selfie: !hasSavedRequiredProfile && faceImage.startsWith('data:') ? await dataUrlToBlob(faceImage) : null,
         profile_image: profileImage.startsWith('data:') ? await dataUrlToBlob(profileImage) : null
       });
-      if (nidFrontImage.startsWith('data:')) setNidFrontImage(motherWriteMedia('nid_front'));
-      if (nidBackImage.startsWith('data:')) setNidBackImage(motherWriteMedia('nid_back'));
-      if (faceImage.startsWith('data:')) setFaceImage(motherWriteMedia('selfie'));
-      if (profileImage.startsWith('data:')) setProfileImage(motherWriteMedia('profile_image'));
+      // KYC documents are now server-side only: drop every client-side NID/selfie
+      // preview and never request their media URLs again.
+      setNidFrontImage(''); setNidBackImage(''); setFaceImage('');
+      setNidNumber(''); setIsNidLocked(true);
+      if (profileImage.startsWith('data:') || result.profile?.profile_image_key) setProfileImage(motherWriteMedia('profile_image'));
       setHasSavedRequiredProfile(true);
-      setNidNumber(nidNumber.trim()); setIsNidLocked(true); setVerificationStatus(result.profile?.verification_status === 'verified' ? 'verified' : 'pending');
-      setIsIdentityLocked(false);
+      const savedStatus = result.profile?.verification_status === 'verified' ? 'verified' : result.profile?.verification_status === 'rejected' ? 'rejected' : 'under_review';
+      setVerificationStatus(savedStatus);
+      setIsIdentityLocked(savedStatus === 'verified');
       showToast(profileUiText('প্রোফাইল MotherWrite-এ সফলভাবে সংরক্ষিত হয়েছে!', 'Profile saved successfully through MotherWrite!'), 'success');
       setProfileMessage(profileUiText('প্রোফাইল ও পরিচয়পত্র জমা হয়েছে।', 'Profile and identity documents were submitted for review.'));
       setTimeout(() => setProfileMessage(''), 4000);
@@ -1556,7 +1563,7 @@ export default function DashboardShell() {
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold text-xs shadow-[0_0_15px_rgba(16,185,129,0.2)]">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" /> Verified Merchant
                 </div>
-              ) : verificationStatus === 'pending' ? (
+              ) : verificationStatus === 'under_review' ? (
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 font-bold text-xs animate-pulse">
                   <Clock className="w-4 h-4 text-amber-400" /> Verification Under Review
                 </div>
@@ -1584,8 +1591,8 @@ export default function DashboardShell() {
             </div>
           )}
 
-          {/* Pending Alert Banner */}
-          {verificationStatus === 'pending' && (
+          {/* Under-review Alert Banner */}
+          {verificationStatus === 'under_review' && (
             <div className="mb-6 p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-300 text-xs flex items-start gap-3 shadow-lg">
               <Clock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
               <div>
@@ -1636,7 +1643,7 @@ export default function DashboardShell() {
                   <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.15)]">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> {profileCopy.verifiedMerchant}
                   </span>
-                ) : verificationStatus === 'pending' ? (
+                ) : verificationStatus === 'under_review' ? (
                   <span className="text-[11px] font-bold text-amber-400 flex items-center gap-1.5 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">
                     <Clock className="w-3.5 h-3.5 text-amber-400" /> {profileCopy.underReview}
                   </span>
@@ -1714,7 +1721,7 @@ export default function DashboardShell() {
                           : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:border-slate-700'
                       }`}
                     >
-                      <span className="text-purple-400">⚡</span> {profileCopy.both}
+                      <span className="text-purple-400">⚡</span> Both
                       {phoneType === 'both' && <Check className="w-3.5 h-3.5 text-purple-400 stroke-[3]" />}
                     </button>
                   </div>
@@ -1738,7 +1745,38 @@ export default function DashboardShell() {
                 </div>
               </div>
 
-              {/* Identity Verification */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-400 mb-2">Country <span className="text-red-400">*</span></label>
+                  <select
+                    value={profileCountry}
+                    onChange={(e) => { setProfileCountry(e.target.value); setSelectedCountry(e.target.value); }}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
+                  >
+                    <option value="">Select country</option>
+                    {countries.map((country) => (
+                      <option key={country.code} value={country.code}>{country.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-400 mb-2">Language <span className="text-red-400">*</span></label>
+                  <select
+                    value={profileLanguage}
+                    onChange={(e) => { setProfileLanguage(e.target.value); setLanguage(e.target.value); }}
+                    disabled={!profileCountry}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors disabled:opacity-50"
+                  >
+                    <option value="">Select language</option>
+                    {countryLanguageOptions.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Identity Verification (first submission only; NID/selfie never return to the client) */}
+              {!hasSavedRequiredProfile && (
               <div className="pt-6 border-t border-slate-800/50 mt-6">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-white font-medium flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-emerald-500" /> {profileCopy.identityVerification}</h3>
@@ -1937,36 +1975,8 @@ export default function DashboardShell() {
                     className="hidden"
                   />
                 </div>
-              </div>{/* Web & Social Profiles */}
-              
-              <div className="pt-6 border-t border-slate-800/50 mt-6 space-y-4">
-                <h3 className="text-white font-medium mb-4 flex items-center gap-2"><Globe className="w-4 h-4 text-emerald-500" /> Web & Social Profiles</h3>
-                
-                <div>
-                  <label className="block text-sm font-medium text-slate-400 mb-2">Website Domain / Subdomain</label>
-                  <input type="url" placeholder="https://yourwebsite.com" value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors" />
-                  <p className="text-xs text-slate-500 mt-1">Provide your custom domain, subdomain, or MecoPay platform link.</p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-400 mb-2">Facebook Page</label>
-                    <input type="url" placeholder="https://facebook.com/..." value={socialFb} onChange={(e) => setSocialFb(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-400 mb-2">Instagram</label>
-                    <input type="url" placeholder="https://instagram.com/..." value={socialInsta} onChange={(e) => setSocialInsta(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-400 mb-2">LinkedIn</label>
-                    <input type="url" placeholder="https://linkedin.com/in/..." value={socialLi} onChange={(e) => setSocialLi(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-400 mb-2">YouTube Channel</label>
-                    <input type="url" placeholder="https://youtube.com/..." value={socialYt} onChange={(e) => setSocialYt(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors" />
-                  </div>
-                </div>
               </div>
+              )}
               
               <div className="pt-6 flex flex-col sm:flex-row gap-4">
                 <button 
@@ -1981,6 +1991,8 @@ export default function DashboardShell() {
                     </>
                   ) : verificationStatus === 'verified' ? (
                     <span>{profileCopy.updateLinks}</span>
+                  ) : verificationStatus === 'under_review' ? (
+                    <span>Update Profile</span>
                   ) : (
                     <span>Save & Submit For Verification</span>
                   )}
@@ -3824,7 +3836,7 @@ export default function DashboardShell() {
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> Verified Merchant
               </span>
             )}
-            {verificationStatus === 'pending' && (
+            {verificationStatus === 'under_review' && (
               <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-full border border-amber-500/30">
                 <Clock className="w-3.5 h-3.5 text-amber-400" /> Pending Review
               </span>
@@ -3959,8 +3971,8 @@ export default function DashboardShell() {
              {activeTab === 'brand' ? (
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 rounded-full bg-slate-800 border-2 border-emerald-500/30 flex items-center justify-center overflow-hidden shrink-0">
-                    {user?.user_metadata?.avatar_url ? (
-                      <img src={user.user_metadata.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+                    {profileImage || user?.user_metadata?.avatar_url ? (
+                      <img src={profileImage || user.user_metadata.avatar_url} alt="Profile" className="w-full h-full object-cover" />
                     ) : (
                       <span className="text-lg font-bold text-slate-400">{(user?.email || 'U').charAt(0).toUpperCase()}</span>
                     )}
@@ -3973,7 +3985,7 @@ export default function DashboardShell() {
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
                           <ShieldCheck className="w-3 h-3 text-emerald-400" /> Verified
                         </span>
-                      ) : verificationStatus === 'pending' ? (
+                      ) : verificationStatus === 'under_review' ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
                           <Clock className="w-3 h-3 text-amber-400" /> Under Review
                         </span>

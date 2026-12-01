@@ -2,21 +2,29 @@ export type MotherWriteProfileInput = {
   name?: string;
   phone?: string;
   phone_type?: 'whatsapp' | 'telegram' | 'both';
+  country?: string;
+  language?: string;
   nid_number?: string;
-  website_url?: string;
-  social_fb?: string;
-  social_insta?: string;
-  social_li?: string;
-  social_yt?: string;
   nid_front?: Blob | null;
   nid_back?: Blob | null;
   selfie?: Blob | null;
   profile_image?: Blob | null;
 };
 
+export type MotherWriteProfile = {
+  name: string | null;
+  phone: string | null;
+  phone_type: string | null;
+  country: string | null;
+  language: string | null;
+  profile_image_key: string | null;
+  verification_status: string | null;
+  rejection_reason: string | null;
+};
+
 export type MotherWriteResponse = {
   ok: boolean;
-  profile: Record<string, any>;
+  profile: MotherWriteProfile;
 };
 
 export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
@@ -26,7 +34,7 @@ export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
 
 export async function motherWriteProfile(input: MotherWriteProfileInput): Promise<MotherWriteResponse> {
   const form = new FormData();
-  for (const key of ['name', 'phone', 'phone_type', 'nid_number', 'website_url', 'social_fb', 'social_insta', 'social_li', 'social_yt'] as const) {
+  for (const key of ['name', 'phone', 'phone_type', 'country', 'language', 'nid_number'] as const) {
     if (Object.prototype.hasOwnProperty.call(input, key) && input[key] !== undefined) {
       const value = input[key] || '';
       form.set(key, key === 'phone' ? value.replace(/[\s().-]/g, '') : value);
@@ -42,6 +50,8 @@ export async function motherWriteProfile(input: MotherWriteProfileInput): Promis
   return body as MotherWriteResponse;
 }
 
-export function motherWriteMedia(kind: 'nid_front' | 'nid_back' | 'selfie' | 'profile_image') {
+// Clients may only read their own profile image; the Worker returns 403 for KYC
+// kinds. The wider type stays for the future admin-only read path.
+export function motherWriteMedia(kind: 'profile_image' | 'nid_front' | 'nid_back' | 'selfie') {
   return `/api/mother-read/media?kind=${encodeURIComponent(kind)}`;
 }

@@ -16,7 +16,7 @@ bucket_name = "mecopay-kyc"
 
 [[hyperdrive]]
 binding = "HYPERDRIVE"
-id = "aa216e60610b4ecd8695f95a8e8a566b"
+id = "79214e5c45c4412db305c68725b7b33d"
 
 # JWT_PRIVATE_KEY is an existing secret binding used only to sign the refreshed
 # Mother JWT. Verification uses the canonical Auth Worker public key embedded
