@@ -351,8 +351,6 @@ export default function DashboardShell() {
   const [nidBackImage, setNidBackImage] = useState<string>('');
   const [faceImage, setFaceImage] = useState<string>('');
   const [isNidLocked, setIsNidLocked] = useState(false);
-  const [profileCountry, setProfileCountry] = useState<string>('');
-  const [profileLanguage, setProfileLanguage] = useState<string>('');
   const [isIdentityLocked, setIsIdentityLocked] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState('');
@@ -877,10 +875,6 @@ export default function DashboardShell() {
             setProfileName(dbProf.name || user.user_metadata?.full_name || '');
             setProfilePhone(dbProf.phone || user.user_metadata?.phone || '');
             setPhoneType((dbProf.phone_type || user.user_metadata?.phone_type || 'whatsapp') as any);
-            const countryMatch = dbProf.country ? countries.find((c: any) => c.name === dbProf.country) : null;
-            setProfileCountry(countryMatch?.code || dbProf.country || '');
-            setProfileLanguage(dbProf.language || '');
-            if (countryMatch?.code) setSelectedCountry(countryMatch.code);
             setProfileImage(dbProf.profile_image_key ? motherWriteMedia('profile_image') : user.user_metadata?.avatar_url || '');
             setNidNumber('');
             setNidFrontImage('');
@@ -903,7 +897,6 @@ export default function DashboardShell() {
           setHasSavedRequiredProfile(false);
           setNidNumber('');
           setNidFrontImage(''); setNidBackImage(''); setFaceImage('');
-          setProfileCountry(''); setProfileLanguage('');
         }
       };
       fetchUserProfile();
@@ -1332,8 +1325,6 @@ export default function DashboardShell() {
       if (!hasSavedRequiredProfile) {
         if (!profileName.trim()) throw new Error(profileUiText('অনুগ্রহ করে আপনার পূর্ণ নাম প্রদান করুন', 'Please provide your full name'));
         if (!/^\+[1-9]\d{7,14}$/.test(profilePhone.trim())) throw new Error(profileUiText('দেশের কোডসহ ফোন নম্বর দিন, যেমন +8801XXXXXXXXX', 'Use a phone number with country code, e.g. +8801XXXXXXXXX'));
-        if (!profileCountry.trim()) throw new Error(profileUiText('দেশ নির্বাচন করুন।', 'Please select your country.'));
-        if (!profileLanguage.trim()) throw new Error(profileUiText('ভাষা নির্বাচন করুন।', 'Please select your language.'));
         if (!profileImage || !profileImage.startsWith('data:')) throw new Error(profileUiText('প্রোফাইল ছবি আপলোড করুন।', 'Please upload a profile picture.'));
         if (!nidNumber.trim()) throw new Error(profileUiText('NID নম্বর বাধ্যতামূলক।', 'NID number is required.'));
         if (!nidFrontImage || !nidBackImage || !faceImage) throw new Error(profileUiText('NID-এর দুই পাশ এবং লাইভ সেলফি আবশ্যক।', 'NID front, NID back, and live selfie are required.'));
@@ -1342,8 +1333,7 @@ export default function DashboardShell() {
       }
       const result = await motherWriteProfile({
         name: profileName.trim(), phone: profilePhone.trim(), phone_type: phoneType,
-        country: (countries.find((c: any) => c.code === profileCountry)?.name || profileCountry).trim(),
-        language: profileLanguage.trim(), nid_number: nidNumber.trim(),
+        nid_number: nidNumber.trim(),
         nid_front: !hasSavedRequiredProfile && nidFrontImage.startsWith('data:') ? await dataUrlToBlob(nidFrontImage) : null,
         nid_back: !hasSavedRequiredProfile && nidBackImage.startsWith('data:') ? await dataUrlToBlob(nidBackImage) : null,
         selfie: !hasSavedRequiredProfile && faceImage.startsWith('data:') ? await dataUrlToBlob(faceImage) : null,
@@ -1742,36 +1732,6 @@ export default function DashboardShell() {
                   <p className="text-[11px] text-slate-500 mt-1">
                     {profileCopy.contactNote}
                   </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-slate-400 mb-2">Country <span className="text-red-400">*</span></label>
-                  <select
-                    value={profileCountry}
-                    onChange={(e) => { setProfileCountry(e.target.value); setSelectedCountry(e.target.value); }}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
-                  >
-                    <option value="">Select country</option>
-                    {countries.map((country) => (
-                      <option key={country.code} value={country.code}>{country.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-400 mb-2">Language <span className="text-red-400">*</span></label>
-                  <select
-                    value={profileLanguage}
-                    onChange={(e) => { setProfileLanguage(e.target.value); setLanguage(e.target.value); }}
-                    disabled={!profileCountry}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors disabled:opacity-50"
-                  >
-                    <option value="">Select language</option>
-                    {countryLanguageOptions.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </select>
                 </div>
               </div>
 

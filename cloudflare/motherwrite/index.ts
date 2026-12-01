@@ -23,7 +23,6 @@ llaQbGmGcXZNqIkLJyYNqEPkWCy6RJULJXjZMUNDQVuRtbNbDF1szdItKA==
 type ImageField = typeof IMAGE_FIELDS[number];
 type Profile = Record<string, unknown> & {
   id: string; name?: string | null; email?: string | null; phone?: string | null; phone_type?: string | null;
-  country?: string | null; language?: string | null;
   nid_front_key?: string | null; nid_back_key?: string | null; selfie_key?: string | null;
   profile_image_key?: string | null; nid_number?: string | null;
   verification_status?: string | null; rejection_reason?: string | null;
@@ -111,8 +110,6 @@ function safeProfile(profile: Profile | null) {
     name: profile.name ?? null,
     phone: profile.phone ?? null,
     phone_type: profile.phone_type ?? null,
-    country: profile.country ?? null,
-    language: profile.language ?? null,
     profile_image_key: profile.profile_image_key ?? null,
     verification_status: profile.verification_status ?? 'unverified',
     rejection_reason: profile.rejection_reason ?? null
@@ -123,7 +120,6 @@ async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identit
   const { provider, accountId } = parseSubject(claims.sub);
   const rows = await sql`select u.id as user_id, u.email as user_email,
       p.id as profile_id, p.name as name, p.email as email, p.phone as phone, p.phone_type as phone_type,
-      p.country as country, p.language as language,
       p.verification_status as verification_status, p.rejection_reason as rejection_reason,
       p.nid_number as nid_number, p.nid_front_key as nid_front_key, p.nid_back_key as nid_back_key,
       p.selfie_key as selfie_key, p.profile_image_key as profile_image_key
@@ -135,7 +131,6 @@ async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identit
   const row = rows[0];
   const profile: Profile | null = row.profile_id ? {
     id: String(row.profile_id), name: row.name, email: row.email, phone: row.phone, phone_type: row.phone_type,
-    country: row.country, language: row.language,
     verification_status: row.verification_status, rejection_reason: row.rejection_reason, nid_number: row.nid_number,
     nid_front_key: row.nid_front_key, nid_back_key: row.nid_back_key, selfie_key: row.selfie_key,
     profile_image_key: row.profile_image_key
@@ -148,8 +143,6 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
   const name = text(form, 'name');
   const phone = normalizePhone(text(form, 'phone'));
   const phoneType = text(form, 'phone_type');
-  const country = text(form, 'country');
-  const language = text(form, 'language');
   const nidNumber = text(form, 'nid_number');
 
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
@@ -164,15 +157,11 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
     if (!name || name.length > 160) throw new Error('NAME_REQUIRED');
     if (!/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error('PHONE_COUNTRY_CODE_REQUIRED');
     if (!PHONE_TYPES.includes(phoneType)) throw new Error('PHONE_TYPE_INVALID');
-    if (!country || country.length > 120) throw new Error('COUNTRY_REQUIRED');
-    if (!language || language.length > 32) throw new Error('LANGUAGE_REQUIRED');
     if (!/^\d{6,20}$/.test(nidNumber.replace(/ /g, ''))) throw new Error('NID_NUMBER_INVALID');
   } else {
     if (name && name.length > 160) throw new Error('NAME_INVALID');
     if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error('PHONE_INVALID');
     if (phoneType && !PHONE_TYPES.includes(phoneType)) throw new Error('PHONE_TYPE_INVALID');
-    if (country && country.length > 120) throw new Error('COUNTRY_INVALID');
-    if (language && language.length > 32) throw new Error('LANGUAGE_INVALID');
     if (nidNumber && nidNumber.replace(/ /g, '') !== String(existing?.nid_number || '')) throw new Error('NID_LOCKED');
   }
 
@@ -212,13 +201,12 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
     if (claims.exp <= Math.floor(Date.now() / 1000)) throw new Error('TOKEN_EXPIRED');
 
     const rows = await sql`insert into mecopay_heart.profiles
-        (id, name, email, phone, phone_type, country, language, nid_number,
+        (id, name, email, phone, phone_type, nid_number,
          nid_front_key, nid_back_key, selfie_key, profile_image_key,
          verification_status, rejection_reason, updated_at)
       values
         (${identity.userId}, ${name || existing?.name || null}, ${identity.email},
          ${phone || existing?.phone || null}, ${phoneType || existing?.phone_type || null},
-         ${country || existing?.country || null}, ${language || existing?.language || null},
          ${effectiveNid},
          ${keys.nid_front || existing?.nid_front_key || null},
          ${keys.nid_back || existing?.nid_back_key || null},
@@ -230,8 +218,6 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
         email = excluded.email,
         phone = excluded.phone,
         phone_type = excluded.phone_type,
-        country = excluded.country,
-        language = excluded.language,
         nid_number = excluded.nid_number,
         nid_front_key = coalesce(mecopay_heart.profiles.nid_front_key, excluded.nid_front_key),
         nid_back_key = coalesce(mecopay_heart.profiles.nid_back_key, excluded.nid_back_key),
@@ -240,14 +226,13 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
         verification_status = case when mecopay_heart.profiles.verification_status = 'verified' then 'verified' else 'under_review' end,
         rejection_reason = null,
         updated_at = now()
-      returning id, name, email, phone, phone_type, country, language, verification_status, rejection_reason,
+      returning id, name, email, phone, phone_type, verification_status, rejection_reason,
         nid_number, nid_front_key, nid_back_key, selfie_key, profile_image_key`;
     if (!rows[0]?.id) throw new Error('MOTHER_WRITE_FAILED');
 
     committed = true;
     const profile = {
       id: String(rows[0].id), name: rows[0].name, email: rows[0].email, phone: rows[0].phone, phone_type: rows[0].phone_type,
-      country: rows[0].country, language: rows[0].language,
       verification_status: rows[0].verification_status, rejection_reason: rows[0].rejection_reason,
       nid_number: rows[0].nid_number, nid_front_key: rows[0].nid_front_key, nid_back_key: rows[0].nid_back_key,
       selfie_key: rows[0].selfie_key, profile_image_key: rows[0].profile_image_key

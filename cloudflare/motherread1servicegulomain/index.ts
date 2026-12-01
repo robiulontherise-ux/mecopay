@@ -87,8 +87,6 @@ function safeProfile(profile: Profile) {
     name: profile.name ?? null,
     phone: profile.phone ?? null,
     phone_type: profile.phone_type ?? null,
-    country: profile.country ?? null,
-    language: profile.language ?? null,
     profile_image_key: profile.profile_image_key ?? null,
     verification_status: profile.verification_status ?? 'unverified',
     rejection_reason: profile.rejection_reason ?? null
@@ -103,14 +101,14 @@ async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identit
   let rows: any[];
   if (clientId) {
     rows = await sql`select p.id as user_id, p.email as user_email,
-        p.id as profile_id, p.name, p.email, p.phone, p.phone_type, p.country, p.language,
+        p.id as profile_id, p.name, p.email, p.phone, p.phone_type,
         p.verification_status, p.rejection_reason, p.profile_image_key
       from mecopay_heart.profiles p
       where p.id = ${clientId} limit 1`;
   } else {
     const { provider, accountId } = identityFromSubject(claims.sub);
     rows = await sql`select u.id as user_id, u.email as user_email,
-        p.id as profile_id, p.name, p.email, p.phone, p.phone_type, p.country, p.language,
+        p.id as profile_id, p.name, p.email, p.phone, p.phone_type,
         p.verification_status, p.rejection_reason, p.profile_image_key
       from mecopay_auth.account a
       join mecopay_auth."user" u on u.id = a."userId"
@@ -121,7 +119,6 @@ async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identit
   const row = rows[0];
   const profile: Profile | null = row.profile_id ? {
     id: String(row.profile_id), name: row.name, email: row.email, phone: row.phone, phone_type: row.phone_type,
-    country: row.country, language: row.language,
     verification_status: row.verification_status, rejection_reason: row.rejection_reason, profile_image_key: row.profile_image_key
   } : null;
   return { userId: String(row.user_id), email: row.user_email || null, profile };
