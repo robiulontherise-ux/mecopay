@@ -1452,11 +1452,18 @@ export default function DashboardShell() {
             <p className="mb-3 text-sm leading-6 text-slate-300">
               {profileUiText('Brand তৈরি করার পর Service & Billing থেকে সার্ভিস কিনুন; কেনা সার্ভিসটি এই Brand-এর জন্য চালু হবে। চাইলে একাধিক Brand তৈরি করতে পারবেন।', 'After creating a Brand, purchase services from Service & Billing; each purchased service is activated for that Brand. You may create multiple Brands.')}
             </p>
-            <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-slate-300">
-              <li>{profileUiText('প্রথম ২টি Brand-এ Service & Billing-এ দেখানো স্বাভাবিক subscription plan প্রযোজ্য।', 'The first 2 Brands use the regular subscription plan shown in Service & Billing.')}</li>
-              <li>{profileUiText('৩য় ও পরবর্তী প্রতিটি Brand তৈরি করার সময় একবার US$100 অতিরিক্ত fee দিতে হবে; এটি monthly fee নয়।', 'Each Brand from the 3rd onward has a one-time US$100 creation fee; it is not monthly.')}</li>
-              <li>{profileUiText('প্রতি Brand-এর monthly billing period-এ payment volume US$1,000 হলে subscription base plan-এর 2 গুণ হবে; US$2,000 হলে আবার দ্বিগুণ—base plan-এর 4 গুণ।', 'For each Brand, at US$1,000 payment volume in a monthly billing period, the subscription becomes 2× the base plan; at US$2,000 it doubles again to 4× the base plan.')}</li>
-            </ul>
+            <details className="mt-4">
+              <summary className="inline-flex cursor-pointer list-none items-center rounded-lg border border-amber-400/40 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-amber-200 hover:bg-amber-500/20">
+                {profileUiText('শর্তাবলি (Terms & Conditions)', 'Terms & Conditions')}
+              </summary>
+              <div className="mt-3 rounded-lg border border-slate-700/70 bg-slate-950/40 p-4">
+                <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-slate-300">
+                  <li>{profileUiText('প্রথম ২টি Brand-এ Service & Billing-এ দেখানো স্বাভাবিক subscription plan প্রযোজ্য।', 'The first 2 Brands use the regular subscription plan shown in Service & Billing.')}</li>
+                  <li>{profileUiText('৩য় ও পরবর্তী প্রতিটি Brand তৈরি করার সময় একবার US$100 অতিরিক্ত fee দিতে হবে; এটি monthly fee নয়।', 'Each Brand from the 3rd onward has a one-time US$100 creation fee; it is not monthly.')}</li>
+                  <li>{profileUiText('প্রতি Brand-এর monthly billing period-এ payment volume US$1,000-এর নিচে থাকলে স্বাভাবিক base plan প্রযোজ্য। US$1,000 হলে 2 গুণ, US$2,000 হলে 3 গুণ, US$3,000 হলে 4 গুণ হবে; এরপর প্রতি অতিরিক্ত US$1,000-এ multiplier আরও 1 গুণ করে বাড়বে।', 'For each Brand, if monthly payment volume is below US$1,000, the normal base plan applies. At US$1,000 the subscription is 2×, at US$2,000 it is 3×, and at US$3,000 it is 4×; each additional US$1,000 adds one more multiplier.')}</li>
+                </ul>
+              </div>
+            </details>
           </div>
 
           <div className="bg-[#1a2234] border border-slate-700/50 rounded-xl shadow-lg">
