@@ -4324,7 +4324,7 @@ export default function DashboardShell() {
                   </div>
                 </div>}
 
-                <p className="text-xs leading-5 text-slate-400 mb-3">এখানে Country, Currency, Amount, Fixed Fee অথবা Percentage সেট করলে সেগুলো এই Brand-এর সব Gateway-এর জন্য default/common configuration হিসেবে প্রযোজ্য হবে। কোনো নির্দিষ্ট Gateway-এর জন্য আলাদা value প্রয়োজন হলে Payment Hub-এর Gateway Settings থেকে Gateway-wise configuration করা যাবে। এই Brand-level value না দিলেও Brand তৈরি করা যাবে।</p>
+                <p className="text-xs leading-5 text-slate-400 mb-3">এখানে Country, Currency, Amount, Fixed Fee অথবা Percentage সেট করলে সেগুলো এই Brand-এর সব Gateway-এর জন্য default/common configuration হিসেবে প্রযোজ্য হবে। প্রয়োজন হলে Payment Hub-এর Gateway Settings থেকে Gateway-wise configuration করা যাবে। এই Brand-level value না দিলেও Brand তৈরি করা যাবে।</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                   <div>
                     <label className="block text-sm font-medium text-slate-300 mb-1">Country</label>
