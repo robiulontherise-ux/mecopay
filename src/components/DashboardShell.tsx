@@ -454,12 +454,12 @@ export default function DashboardShell() {
     allow_youtube: false,
     logo_url: '',
     support_email: '',
-    verify_trx_id: false, verify_phone: true, merchant_api: true, personal_api: false, international_api: false,
-    payment_amount_type: 'equal',
-    amount_format: 'as_is',
-    country: 'BD',
-    currency: 'BDT',
-    transaction_fee: '0',
+    verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false,
+    payment_amount_type: '',
+    amount_format: '',
+    country: '',
+    currency: '',
+    transaction_fee: '',
     transaction_fee_type: 'fixed',
     show_fee_breakdown: false
   });
@@ -629,12 +629,12 @@ export default function DashboardShell() {
       allow_youtube: false,
       logo_url: '',
       support_email: '',
-      verify_trx_id: true, verify_phone: false, merchant_api: true, personal_api: false, international_api: false,
-      payment_amount_type: 'equal',
-      amount_format: 'as_is',
-      country: 'BD',
-      currency: 'BDT',
-      transaction_fee: '0',
+      verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false,
+      payment_amount_type: '',
+      amount_format: '',
+      country: '',
+      currency: '',
+      transaction_fee: '',
       transaction_fee_type: 'fixed',
       show_fee_breakdown: false
     });
@@ -654,11 +654,11 @@ export default function DashboardShell() {
       allow_youtube: !!brand.redirect_links?.allow_youtube,
       logo_url: brand.logo_url || '',
       support_email: brand.support_email || '',
-      payment_amount_type: brand.payment_amount_type || 'equal',
-      amount_format: brand.amount_format || 'as_is',
-      country: brand.redirect_links?.country || 'BD',
-      currency: brand.redirect_links?.currency || getCurrencyForCountry(brand.redirect_links?.country || 'BD'),
-      transaction_fee: (brand.transaction_fee || 0).toString(),
+      payment_amount_type: brand.payment_amount_type || '',
+      amount_format: brand.amount_format || '',
+      country: brand.redirect_links?.country || '',
+      currency: brand.redirect_links?.currency || '',
+      transaction_fee: brand.transaction_fee == null ? '' : String(brand.transaction_fee),
       transaction_fee_type: brand.transaction_fee_type || 'fixed',
       show_fee_breakdown: brand.redirect_links?.show_fee_breakdown ?? false,
       verify_trx_id: brand.redirect_links?.verify_trx_id ?? false,
@@ -677,11 +677,6 @@ export default function DashboardShell() {
       return;
     }
 
-    if (brandForm.personal_api && !brandForm.verify_trx_id && !brandForm.verify_phone) {
-      showToast("Personal MFS-এর জন্য অন্তত একটি verification method নির্বাচন করুন!", "error");
-      return;
-    }
-
     const dbPayload = {
       name: brandForm.name.trim(),
       website_url: brandForm.website_url,
@@ -689,7 +684,7 @@ export default function DashboardShell() {
       support_email: brandForm.support_email,
       payment_amount_type: brandForm.payment_amount_type,
       amount_format: brandForm.amount_format,
-      transaction_fee: Number(brandForm.transaction_fee) || 0,
+      transaction_fee: brandForm.transaction_fee.trim() === '' ? null : Number(brandForm.transaction_fee),
       transaction_fee_type: brandForm.transaction_fee_type,
       personal_api: Boolean(brandForm.personal_api),
       merchant_api: Boolean(brandForm.merchant_api),
@@ -780,8 +775,8 @@ export default function DashboardShell() {
       setShowBrandModal(false);
       setEditingBrandId(null);
       setBrandForm({
-        name: '', website_url: '', allow_telegram: false, allow_tally: false, allow_facebook: false, allow_whatsapp: false, allow_drive: false, allow_youtube: false, logo_url: '', support_email: '', verify_trx_id: false, verify_phone: true, merchant_api: true, personal_api: false, international_api: false,
-        payment_amount_type: 'equal', amount_format: 'as_is', country: 'BD', currency: 'BDT', transaction_fee: '0', transaction_fee_type: 'fixed', show_fee_breakdown: false
+        name: '', website_url: '', allow_telegram: false, allow_tally: false, allow_facebook: false, allow_whatsapp: false, allow_drive: false, allow_youtube: false, logo_url: '', support_email: '', verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false,
+        payment_amount_type: '', amount_format: '', country: '', currency: '', transaction_fee: '', transaction_fee_type: 'fixed', show_fee_breakdown: false
       });
     }
   };
@@ -4223,6 +4218,7 @@ export default function DashboardShell() {
                      <h4 className="text-sm font-bold text-slate-200">API Gateway Selection</h4>
                      <span className="text-xs text-slate-400">Optional (Select as needed)</span>
                   </div>
+                  <p className="text-xs leading-5 text-slate-400 mb-3">Brand তৈরি করতে Gateway নির্বাচন বাধ্যতামূলক নয়। তবে Payment Gateway ব্যবহার করতে চাইলে যে Gateway ব্যবহার করবেন, সেটি এখান থেকে select করে প্রয়োজনীয় configuration সম্পন্ন করতে হবে।</p>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <label className="cursor-pointer">
                       <input
@@ -4330,17 +4326,18 @@ export default function DashboardShell() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                   <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-1">Country <span className="text-red-500">*</span></label>
+                    <label className="block text-sm font-medium text-slate-300 mb-1">Country</label>
                     <select
                       value={brandForm.country}
-                      onChange={(e) => setBrandForm(prev => ({ ...prev, country: e.target.value, currency: getCurrencyForCountry(e.target.value) }))}
+                      onChange={(e) => setBrandForm(prev => ({ ...prev, country: e.target.value, currency: e.target.value ? getCurrencyForCountry(e.target.value) : '' }))}
                       className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
                     >
+                      <option value="">Select country</option>
                       {WORLD_COUNTRIES.filter(country => country.code !== 'GLOBAL').sort((a, b) => a.name.localeCompare(b.name)).map(country => (
                         <option key={country.code} value={country.code}>{country.flag} {country.name}</option>
                       ))}
                     </select>
-                    <p className="text-xs text-slate-400 mt-1">Selecting a country automatically fills its default currency.</p>
+                    <p className="text-xs text-slate-400 mt-1">Select a country to automatically fill its default currency. This field is optional.</p>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-300 mb-1">Currency</label>
@@ -4349,29 +4346,32 @@ export default function DashboardShell() {
                       onChange={(e) => setBrandForm({...brandForm, currency: e.target.value})}
                       className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
                     >
+                      <option value="">Select currency</option>
                       {BRAND_CURRENCY_OPTIONS.slice().sort().map(currency => <option key={currency} value={currency}>{currency}</option>)}
                     </select>
-                    <p className="text-xs text-slate-400 mt-1">You can manually change the auto-filled currency when needed.</p>
+                    <p className="text-xs text-slate-400 mt-1">You can manually change the auto-filled currency when needed. This field is optional.</p>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-1">Payment Amount Type <span className="text-red-500">*</span></label>
+                    <label className="block text-sm font-medium text-slate-300 mb-1">Payment Amount Type</label>
                     <select 
                       value={brandForm.payment_amount_type} 
                       onChange={(e) => setBrandForm({...brandForm, payment_amount_type: e.target.value})}
                       className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
                     >
+                      <option value="">Select payment amount type</option>
                       <option value="equal">Equal Amount Only</option>
                       <option value="allow_overpayment">Allow Overpayment</option>
                     </select>
                     <p className="text-xs text-slate-400 mt-1">Choose whether to accept exact amount or allow overpayment</p>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-1">Amount Format <span className="text-red-500">*</span></label>
+                    <label className="block text-sm font-medium text-slate-300 mb-1">Amount Format</label>
                     <select 
                       value={brandForm.amount_format} 
                       onChange={(e) => setBrandForm({...brandForm, amount_format: e.target.value})}
                       className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
                     >
+                      <option value="">Select amount format</option>
                       <option value="as_is">As Is (20.40 &rarr; 20.40)</option>
                       <option value="round_up">Round Up (20.40 &rarr; 21.00)</option>
                     </select>
@@ -4385,11 +4385,13 @@ export default function DashboardShell() {
                       </div>
                       <span className="text-xs font-semibold text-blue-300">Currency: {brandForm.currency}</span>
                     </div>
+                    <p className="text-xs leading-5 text-slate-400 mb-4">এখানে Currency, Amount, Fixed Fee অথবা Percentage সেট করলে সেগুলো এই Brand-এর সব Gateway-এর জন্য default/common configuration হিসেবে প্রযোজ্য হবে। কোনো নির্দিষ্ট Gateway-এর জন্য আলাদা value প্রয়োজন হলে Gateway-wise configuration থেকে সেট করা যাবে। এই Brand-level value না দিলেও Brand তৈরি করা যাবে।</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-medium text-slate-400 mb-1">Amount (Optional)</label>
                         <input
                           type="number"
+                          placeholder="Optional"
                           value={brandForm.transaction_fee}
                           onChange={(e) => setBrandForm({...brandForm, transaction_fee: e.target.value})}
                           className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
@@ -4424,7 +4426,7 @@ export default function DashboardShell() {
                         <span className={`inline-block h-5 w-5 translate-y-0.5 rounded-full bg-white transition-transform ${brandForm.show_fee_breakdown ? 'translate-x-5' : 'translate-x-0.5'}`} />
                       </span>
                     </button>
-                    <p className="text-[11px] text-slate-500 mt-2">Optional Brand-level values set here apply to all gateways by default. If you leave them unset, or need a different value, currency and charges can be configured separately per gateway in Gateway Settings.</p>
+                    <p className="text-[11px] text-slate-500 mt-2">These optional Brand-level values apply to all gateways by default. If you leave them unset, or need a different value, configure it separately for the relevant gateway.</p>
                   </div>
                 </div>
 
@@ -4435,13 +4437,10 @@ export default function DashboardShell() {
                   <a href="#" className="text-blue-400 text-xs flex items-center gap-1 mb-2 hover:underline">
                     <Info className="w-3 h-3" /> View Demo Themes
                   </a>
-                  <select defaultValue="professional" className="w-full md:w-1/2 bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none">
+                  <select value="professional" disabled className="w-full md:w-1/2 bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none disabled:opacity-100 disabled:cursor-default">
                     <option value="professional">Professional</option>
-                    <option value="default">Default</option>
-                    <option>Dark Mode</option>
-                    <option>Minimalist</option>
                   </select>
-                  <p className="text-xs text-slate-400 mt-1">Select theme for brand customization</p>
+                  <p className="text-xs text-slate-400 mt-1">Professional theme is used for this Brand.</p>
                 </div>
               </div>
 
