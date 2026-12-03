@@ -4337,7 +4337,6 @@ export default function DashboardShell() {
                         <option key={country.code} value={country.code}>{country.flag} {country.name}</option>
                       ))}
                     </select>
-                    <p className="text-xs text-slate-400 mt-1">Select a country to automatically fill its default currency. This field is optional.</p>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-300 mb-1">Currency</label>
@@ -4349,8 +4348,8 @@ export default function DashboardShell() {
                       <option value="">Select currency</option>
                       {BRAND_CURRENCY_OPTIONS.slice().sort().map(currency => <option key={currency} value={currency}>{currency}</option>)}
                     </select>
-                    <p className="text-xs text-slate-400 mt-1">You can manually change the auto-filled currency when needed. This field is optional.</p>
                   </div>
+                  <p className="md:col-span-2 text-xs leading-5 text-slate-400">এখানে Currency, Amount, Fixed Fee অথবা Percentage সেট করলে সেগুলো এই Brand-এর সব Gateway-এর জন্য default/common configuration হিসেবে প্রযোজ্য হবে। কোনো নির্দিষ্ট Gateway-এর জন্য আলাদা value প্রয়োজন হলে Gateway-wise configuration থেকে সেট করা যাবে। এই Brand-level value না দিলেও Brand তৈরি করা যাবে।</p>
                   <div>
                     <label className="block text-sm font-medium text-slate-300 mb-1">Payment Amount Type</label>
                     <select 
@@ -4362,7 +4361,6 @@ export default function DashboardShell() {
                       <option value="equal">Equal Amount Only</option>
                       <option value="allow_overpayment">Allow Overpayment</option>
                     </select>
-                    <p className="text-xs text-slate-400 mt-1">Choose whether to accept exact amount or allow overpayment</p>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-300 mb-1">Amount Format</label>
@@ -4375,17 +4373,14 @@ export default function DashboardShell() {
                       <option value="as_is">As Is (20.40 &rarr; 20.40)</option>
                       <option value="round_up">Round Up (20.40 &rarr; 21.00)</option>
                     </select>
-                    <p className="text-xs text-slate-400 mt-1">Choose how decimal amounts should be displayed</p>
                   </div>
                   <div className="md:col-span-2 rounded-xl border border-slate-700 bg-[#202a3d] p-4">
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-3">
                       <div>
                         <label className="block text-sm font-medium text-slate-200">Transaction Fee + VAT + Tax <span className="text-xs font-normal text-slate-400">(Optional)</span></label>
-                        <p className="text-xs text-slate-400 mt-1">Optional combined charge. Set it as a fixed amount or as a percentage of the product price.</p>
                       </div>
                       <span className="text-xs font-semibold text-blue-300">Currency: {brandForm.currency}</span>
                     </div>
-                    <p className="text-xs leading-5 text-slate-400 mb-4">এখানে Currency, Amount, Fixed Fee অথবা Percentage সেট করলে সেগুলো এই Brand-এর সব Gateway-এর জন্য default/common configuration হিসেবে প্রযোজ্য হবে। কোনো নির্দিষ্ট Gateway-এর জন্য আলাদা value প্রয়োজন হলে Gateway-wise configuration থেকে সেট করা যাবে। এই Brand-level value না দিলেও Brand তৈরি করা যাবে।</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-medium text-slate-400 mb-1">Amount (Optional)</label>
@@ -4406,7 +4401,7 @@ export default function DashboardShell() {
                           onChange={(e) => setBrandForm({...brandForm, transaction_fee_type: e.target.value})}
                           className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
                         >
-                          <option value="fixed">Fixed ({brandForm.currency})</option>
+                          <option value="fixed">{brandForm.currency ? `Fixed (${brandForm.currency})` : 'Fixed Amount'}</option>
                           <option value="percentage">Percentage (%)</option>
                         </select>
                       </div>
@@ -4420,7 +4415,6 @@ export default function DashboardShell() {
                     >
                       <span>
                         <span className="block text-sm font-medium text-slate-200">Show Transaction Fee + VAT + Tax Separately</span>
-                        <span className="block text-xs text-slate-400 mt-1">{brandForm.show_fee_breakdown ? 'The charge will appear as a separate line below the product price.' : 'The charge will be included in the main product price without a separate breakdown.'}</span>
                       </span>
                       <span className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${brandForm.show_fee_breakdown ? 'bg-blue-600' : 'bg-slate-600'}`}>
                         <span className={`inline-block h-5 w-5 translate-y-0.5 rounded-full bg-white transition-transform ${brandForm.show_fee_breakdown ? 'translate-x-5' : 'translate-x-0.5'}`} />
