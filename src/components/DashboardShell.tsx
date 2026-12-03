@@ -657,6 +657,11 @@ export default function DashboardShell() {
       return;
     }
 
+    if (brandForm.personal_api && !brandForm.verify_trx_id && !brandForm.verify_phone) {
+      showToast("Personal MFS-এর জন্য অন্তত একটি verification method নির্বাচন করুন!", "error");
+      return;
+    }
+
     const dbPayload = {
       name: brandForm.name.trim(),
       website_url: brandForm.website_url,
@@ -674,8 +679,8 @@ export default function DashboardShell() {
         allow_tally: brandForm.allow_tally,
         allow_facebook: brandForm.allow_facebook,
         allow_drive: brandForm.allow_drive,
-        verify_trx_id: brandForm.verify_trx_id,
-        verify_phone: brandForm.verify_phone,
+        verify_trx_id: brandForm.personal_api ? brandForm.verify_trx_id : false,
+        verify_phone: brandForm.personal_api ? brandForm.verify_phone : false,
         merchant_api: brandForm.merchant_api,
         personal_api: brandForm.personal_api,
         international_api: brandForm.international_api
@@ -4151,10 +4156,9 @@ export default function DashboardShell() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
-                  {/* Contact Details */}
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-bold text-blue-400 border-b border-slate-700/50 pb-2">Contact Details</h3>
+                <div className="mb-8">
+                  <h3 className="text-lg font-bold text-blue-400 border-b border-slate-700/50 pb-2 mb-4">Contact Details</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-slate-300 mb-1">Support Email</label>
                       <input type="email" value={brandForm.support_email} onChange={(e) => setBrandForm({...brandForm, support_email: e.target.value})} placeholder="support@example.com" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
@@ -4171,11 +4175,6 @@ export default function DashboardShell() {
                       <label className="block text-sm font-medium text-slate-300 mb-1">Support Page Link</label>
                       <input type="text" placeholder="https://example.com/support" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
                     </div>
-                  </div>
-
-                  {/* Social & SEO */}
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-bold text-blue-400 border-b border-slate-700/50 pb-2">Social & SEO</h3>
                     <div>
                       <label className="block text-sm font-medium text-slate-300 mb-1">Facebook Page Link</label>
                       <input type="url" placeholder="e.g., https://facebook.com/mecopay" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
@@ -4183,10 +4182,6 @@ export default function DashboardShell() {
                     <div>
                       <label className="block text-sm font-medium text-slate-300 mb-1">Telegram Username</label>
                       <input type="text" placeholder="e.g., @mecopay_support" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-slate-300 mb-1">Meta Description</label>
-                      <textarea rows={2} placeholder="Short description of the brand for SEO and display..." className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 resize-none"></textarea>
                     </div>
                   </div>
                 </div>
@@ -4218,7 +4213,7 @@ export default function DashboardShell() {
                           <div className="w-5 h-5 rounded-md border-2 border-slate-500 peer-checked:border-emerald-500 peer-checked:bg-emerald-500 flex items-center justify-center transition-all shrink-0">
                              <CheckCircle2 className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" />
                           </div>
-                          <span className="font-bold text-white text-xs sm:text-sm">Official Merchant</span>
+                           <span className="font-bold text-white text-xs sm:text-sm">Local Gateway</span>
                         </div>
                         <p className="text-[11px] text-slate-400 ml-7">bKash/Nagad PGW</p>
                       </div>
@@ -4235,7 +4230,7 @@ export default function DashboardShell() {
                           <div className="w-5 h-5 rounded-md border-2 border-slate-500 peer-checked:border-purple-500 peer-checked:bg-purple-500 flex items-center justify-center transition-all shrink-0">
                              <CheckCircle2 className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" />
                           </div>
-                          <span className="font-bold text-white text-xs sm:text-sm">Personal SMS API</span>
+                           <span className="font-bold text-white text-xs sm:text-sm">Personal MFS</span>
                         </div>
                         <p className="text-[11px] text-slate-400 ml-7">Android MFS Forwarder</p>
                       </div>
@@ -4260,12 +4255,12 @@ export default function DashboardShell() {
                   </div>
                 </div>
 
-                {/* Verification settings */}
-                <div className={`mb-6 transition-all opacity-100`}>
+                {/* Personal MFS verification settings */}
+                {brandForm.personal_api && <div className={`mb-6 transition-all opacity-100`}>
                   <div className="flex justify-between items-center mb-3 border-b border-slate-700/50 pb-2">
                      <div>
                        <h4 className="text-sm font-bold text-slate-200">Verification Methods</h4>
-                       <p className="text-[11px] text-slate-400">Select how to verify customer payments (TrxID or Phone)</p>
+                       <p className="text-[11px] text-slate-400">যেকোনো একটি বা দুটোই নির্বাচন করতে পারবেন; তবে Personal MFS চালু থাকলে অন্তত একটি verification method tick থাকতে হবে।</p>
                      </div>
                      <button className="flex items-center gap-1 bg-slate-800 border border-slate-700 text-slate-300 px-2 py-1 rounded text-xs"><Info className="w-3 h-3"/> Info</button>
                   </div>
@@ -4305,7 +4300,7 @@ export default function DashboardShell() {
                       </div>
                     </label>
                   </div>
-                </div>
+                </div>}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                   <div>
