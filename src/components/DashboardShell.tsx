@@ -443,7 +443,7 @@ export default function DashboardShell() {
     allow_youtube: false,
     logo_url: '',
     support_email: '',
-    verify_trx_id: true, verify_phone: false, merchant_api: true, personal_api: false, international_api: false,
+    verify_trx_id: false, verify_phone: true, merchant_api: true, personal_api: false, international_api: false,
     payment_amount_type: 'equal',
     amount_format: 'as_is',
     transaction_fee: '0',
@@ -641,8 +641,8 @@ export default function DashboardShell() {
       amount_format: brand.amount_format || 'as_is',
       transaction_fee: (brand.transaction_fee || 0).toString(),
       transaction_fee_type: brand.transaction_fee_type || 'fixed',
-      verify_trx_id: brand.redirect_links?.verify_trx_id ?? true,
-      verify_phone: brand.redirect_links?.verify_phone ?? false,
+      verify_trx_id: brand.redirect_links?.verify_trx_id ?? false,
+      verify_phone: brand.redirect_links?.verify_phone ?? true,
       merchant_api: (typeof brand.merchant_api === 'boolean') ? brand.merchant_api : (brand.redirect_links?.merchant_api ?? true),
       personal_api: (typeof brand.personal_api === 'boolean') ? brand.personal_api : (brand.redirect_links?.personal_api ?? false),
       international_api: (typeof brand.international_api === 'boolean') ? brand.international_api : (brand.redirect_links?.international_api ?? false)
@@ -757,7 +757,7 @@ export default function DashboardShell() {
       setShowBrandModal(false);
       setEditingBrandId(null);
       setBrandForm({
-        name: '', website_url: '', allow_telegram: false, allow_tally: false, allow_facebook: false, allow_whatsapp: false, allow_drive: false, allow_youtube: false, logo_url: '', support_email: '', verify_trx_id: true, verify_phone: false, merchant_api: true, personal_api: false, international_api: false,
+        name: '', website_url: '', allow_telegram: false, allow_tally: false, allow_facebook: false, allow_whatsapp: false, allow_drive: false, allow_youtube: false, logo_url: '', support_email: '', verify_trx_id: false, verify_phone: true, merchant_api: true, personal_api: false, international_api: false,
         payment_amount_type: 'equal', amount_format: 'as_is', transaction_fee: '0', transaction_fee_type: 'fixed'
       });
     }
@@ -4202,52 +4202,67 @@ export default function DashboardShell() {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <label className="cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={brandForm.merchant_api} 
-                        onChange={(e) => setBrandForm({...brandForm, merchant_api: e.target.checked})}
-                        className="peer hidden" 
-                      />
-                      <div className="p-3.5 rounded-xl border-2 border-slate-700 bg-[#242d42] peer-checked:border-emerald-500 peer-checked:bg-emerald-500/10 transition-all">
-                        <div className="flex items-center gap-2 mb-1">
-                          <div className="w-5 h-5 rounded-md border-2 border-slate-500 peer-checked:border-emerald-500 peer-checked:bg-emerald-500 flex items-center justify-center transition-all shrink-0">
-                             <CheckCircle2 className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" />
-                          </div>
-                           <span className="font-bold text-white text-xs sm:text-sm">Local Gateway</span>
-                        </div>
-                        <p className="text-[11px] text-slate-400 ml-7">bKash/Nagad PGW</p>
-                      </div>
-                    </label>
-                    <label className="cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={brandForm.personal_api} 
-                        onChange={(e) => setBrandForm({...brandForm, personal_api: e.target.checked})}
-                        className="peer hidden" 
+                      <input
+                        type="checkbox"
+                        checked={brandForm.personal_api}
+                        onChange={(e) => setBrandForm(prev => ({
+                          ...prev,
+                          personal_api: e.target.checked,
+                          ...(e.target.checked && !prev.verify_trx_id && !prev.verify_phone
+                            ? { verify_trx_id: false, verify_phone: true }
+                            : {})
+                        }))}
+                        className="peer hidden"
                       />
                       <div className="p-3.5 rounded-xl border-2 border-slate-700 bg-[#242d42] peer-checked:border-purple-500 peer-checked:bg-purple-500/10 transition-all">
-                        <div className="flex items-center gap-2 mb-1">
-                          <div className="w-5 h-5 rounded-md border-2 border-slate-500 peer-checked:border-purple-500 peer-checked:bg-purple-500 flex items-center justify-center transition-all shrink-0">
-                             <CheckCircle2 className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" />
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <div className="flex items-center gap-2">
+                            <div className="w-5 h-5 rounded-md border-2 border-slate-500 peer-checked:border-purple-500 peer-checked:bg-purple-500 flex items-center justify-center transition-all shrink-0">
+                              <CheckCircle2 className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" />
+                            </div>
+                            <span className="font-bold text-white text-xs sm:text-sm">Personal MFS</span>
                           </div>
-                           <span className="font-bold text-white text-xs sm:text-sm">Personal MFS</span>
+                          <span className="text-[11px] font-bold text-white peer-checked:text-emerald-300">{brandForm.personal_api ? 'ON' : 'OFF'}</span>
                         </div>
                         <p className="text-[11px] text-slate-400 ml-7">Android MFS Forwarder</p>
                       </div>
                     </label>
                     <label className="cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={brandForm.international_api} 
+                      <input
+                        type="checkbox"
+                        checked={brandForm.merchant_api}
+                        onChange={(e) => setBrandForm({...brandForm, merchant_api: e.target.checked})}
+                        className="peer hidden"
+                      />
+                      <div className="p-3.5 rounded-xl border-2 border-slate-700 bg-[#242d42] peer-checked:border-emerald-500 peer-checked:bg-emerald-500/10 transition-all">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <div className="flex items-center gap-2">
+                            <div className="w-5 h-5 rounded-md border-2 border-slate-500 peer-checked:border-emerald-500 peer-checked:bg-emerald-500 flex items-center justify-center transition-all shrink-0">
+                              <CheckCircle2 className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" />
+                            </div>
+                            <span className="font-bold text-white text-xs sm:text-sm">Local Gateway</span>
+                          </div>
+                          <span className="text-[11px] font-bold text-white peer-checked:text-emerald-300">{brandForm.merchant_api ? 'ON' : 'OFF'}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 ml-7">bKash/Nagad PGW</p>
+                      </div>
+                    </label>
+                    <label className="cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={brandForm.international_api}
                         onChange={(e) => setBrandForm({...brandForm, international_api: e.target.checked})}
-                        className="peer hidden" 
+                        className="peer hidden"
                       />
                       <div className="p-3.5 rounded-xl border-2 border-slate-700 bg-[#242d42] peer-checked:border-blue-500 peer-checked:bg-blue-500/10 transition-all">
-                        <div className="flex items-center gap-2 mb-1">
-                          <div className="w-5 h-5 rounded-md border-2 border-slate-500 peer-checked:border-blue-500 peer-checked:bg-blue-500 flex items-center justify-center transition-all shrink-0">
-                             <CheckCircle2 className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" />
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <div className="flex items-center gap-2">
+                            <div className="w-5 h-5 rounded-md border-2 border-slate-500 peer-checked:border-blue-500 peer-checked:bg-blue-500 flex items-center justify-center transition-all shrink-0">
+                              <CheckCircle2 className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" />
+                            </div>
+                            <span className="font-bold text-white text-xs sm:text-sm">International Gateway</span>
                           </div>
-                          <span className="font-bold text-white text-xs sm:text-sm">International Gateway</span>
+                          <span className="text-[11px] font-bold text-white peer-checked:text-emerald-300">{brandForm.international_api ? 'ON' : 'OFF'}</span>
                         </div>
                         <p className="text-[11px] text-slate-400 ml-7">Stripe/PayPal/Global Cards</p>
                       </div>
@@ -4265,40 +4280,28 @@ export default function DashboardShell() {
                      <button className="flex items-center gap-1 bg-slate-800 border border-slate-700 text-slate-300 px-2 py-1 rounded text-xs"><Info className="w-3 h-3"/> Info</button>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <label className="cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={brandForm.verify_trx_id} 
-                        onChange={(e) => setBrandForm({...brandForm, verify_trx_id: e.target.checked})}
-                        className="peer hidden" 
-                      />
-                      <div className="p-4 rounded-xl border-2 border-slate-700 bg-[#242d42] peer-checked:border-blue-500 peer-checked:bg-blue-500/10 transition-all">
-                        <div className="flex items-center gap-2 mb-2">
-                          <div className="w-5 h-5 rounded-md border-2 border-slate-500 peer-checked:border-blue-500 peer-checked:bg-blue-500 flex items-center justify-center transition-all">
-                             <CheckCircle2 className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" />
-                          </div>
-                          <span className="font-bold text-white text-sm">Transaction ID (24 Hours Window)</span>
-                        </div>
-                        <p className="text-xs text-slate-400 ml-7">Customer inputs TrxID. System matches SMS received within 24 hours.</p>
+                    <button
+                      type="button"
+                      onClick={() => setBrandForm(prev => ({ ...prev, verify_trx_id: !prev.verify_trx_id }))}
+                      className={`text-left p-4 rounded-xl border-2 transition-all ${brandForm.verify_trx_id ? 'border-blue-500 bg-blue-500/10' : 'border-slate-700 bg-[#242d42]'}`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="font-bold text-white text-sm">Transaction ID (24 Hours Window)</span>
+                        <span className={`text-[11px] font-bold ${brandForm.verify_trx_id ? 'text-blue-300' : 'text-slate-400'}`}>{brandForm.verify_trx_id ? 'Selected' : 'Off'}</span>
                       </div>
-                    </label>
-                    <label className="cursor-pointer">
-                      <input 
-                        type="checkbox" 
-                        checked={brandForm.verify_phone} 
-                        onChange={(e) => setBrandForm({...brandForm, verify_phone: e.target.checked})}
-                        className="peer hidden" 
-                      />
-                      <div className="p-4 rounded-xl border-2 border-slate-700 bg-[#242d42] peer-checked:border-blue-500 peer-checked:bg-blue-500/10 transition-all">
-                        <div className="flex items-center gap-2 mb-2">
-                          <div className="w-5 h-5 rounded-md border-2 border-slate-500 peer-checked:border-blue-500 peer-checked:bg-blue-500 flex items-center justify-center transition-all">
-                             <CheckCircle2 className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" />
-                          </div>
-                          <span className="font-bold text-white text-sm">Phone Number (10 Min Live Session)</span>
-                        </div>
-                        <p className="text-xs text-slate-400 ml-7">10-minute real-time live session. Auto-verifies SMS sent from sender phone.</p>
+                      <p className="text-xs text-slate-400">Customer inputs TrxID. System matches SMS received within 24 hours.</p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBrandForm(prev => ({ ...prev, verify_phone: !prev.verify_phone }))}
+                      className={`text-left p-4 rounded-xl border-2 transition-all ${brandForm.verify_phone ? 'border-blue-500 bg-blue-500/10' : 'border-slate-700 bg-[#242d42]'}`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="font-bold text-white text-sm">Phone Number (10 Min Live Session)</span>
+                        <span className={`text-[11px] font-bold ${brandForm.verify_phone ? 'text-blue-300' : 'text-slate-400'}`}>{brandForm.verify_phone ? 'Selected' : 'Off'}</span>
                       </div>
-                    </label>
+                      <p className="text-xs text-slate-400">10-minute real-time live session. Auto-verifies SMS sent from sender phone.</p>
+                    </button>
                   </div>
                 </div>}
 
