@@ -4336,20 +4336,20 @@ export default function DashboardShell() {
                       onChange={(e) => setBrandForm(prev => ({ ...prev, country: e.target.value, currency: getCurrencyForCountry(e.target.value) }))}
                       className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
                     >
-                      {WORLD_COUNTRIES.filter(country => country.code !== 'GLOBAL').map(country => (
+                      {WORLD_COUNTRIES.filter(country => country.code !== 'GLOBAL').sort((a, b) => a.name.localeCompare(b.name)).map(country => (
                         <option key={country.code} value={country.code}>{country.flag} {country.name}</option>
                       ))}
                     </select>
                     <p className="text-xs text-slate-400 mt-1">Selecting a country automatically fills its default currency.</p>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-1">Currency <span className="text-red-500">*</span></label>
+                    <label className="block text-sm font-medium text-slate-300 mb-1">Currency</label>
                     <select
                       value={brandForm.currency}
                       onChange={(e) => setBrandForm({...brandForm, currency: e.target.value})}
                       className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
                     >
-                      {BRAND_CURRENCY_OPTIONS.map(currency => <option key={currency} value={currency}>{currency}</option>)}
+                      {BRAND_CURRENCY_OPTIONS.slice().sort().map(currency => <option key={currency} value={currency}>{currency}</option>)}
                     </select>
                     <p className="text-xs text-slate-400 mt-1">You can manually change the auto-filled currency when needed.</p>
                   </div>
@@ -4380,14 +4380,14 @@ export default function DashboardShell() {
                   <div className="md:col-span-2 rounded-xl border border-slate-700 bg-[#202a3d] p-4">
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-3">
                       <div>
-                        <label className="block text-sm font-medium text-slate-200">Transaction Fee + VAT + Tax</label>
-                        <p className="text-xs text-slate-400 mt-1">Set the combined charge as a fixed amount or as a percentage of the product price.</p>
+                        <label className="block text-sm font-medium text-slate-200">Transaction Fee + VAT + Tax <span className="text-xs font-normal text-slate-400">(Optional)</span></label>
+                        <p className="text-xs text-slate-400 mt-1">Optional combined charge. Set it as a fixed amount or as a percentage of the product price.</p>
                       </div>
                       <span className="text-xs font-semibold text-blue-300">Currency: {brandForm.currency}</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-medium text-slate-400 mb-1">Amount</label>
+                        <label className="block text-xs font-medium text-slate-400 mb-1">Amount (Optional)</label>
                         <input
                           type="number"
                           value={brandForm.transaction_fee}
@@ -4424,7 +4424,7 @@ export default function DashboardShell() {
                         <span className={`inline-block h-5 w-5 translate-y-0.5 rounded-full bg-white transition-transform ${brandForm.show_fee_breakdown ? 'translate-x-5' : 'translate-x-0.5'}`} />
                       </span>
                     </button>
-                    <p className="text-[11px] text-slate-500 mt-2">These Brand-level values are the default for all gateways. Gateway-specific currency and charge settings can be configured later from Gateway Settings.</p>
+                    <p className="text-[11px] text-slate-500 mt-2">Optional Brand-level values set here apply to all gateways by default. If you leave them unset, or need a different value, currency and charges can be configured separately per gateway in Gateway Settings.</p>
                   </div>
                 </div>
 
@@ -4435,8 +4435,9 @@ export default function DashboardShell() {
                   <a href="#" className="text-blue-400 text-xs flex items-center gap-1 mb-2 hover:underline">
                     <Info className="w-3 h-3" /> View Demo Themes
                   </a>
-                  <select className="w-full md:w-1/2 bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none">
-                    <option>Default</option>
+                  <select defaultValue="professional" className="w-full md:w-1/2 bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none">
+                    <option value="professional">Professional</option>
+                    <option value="default">Default</option>
                     <option>Dark Mode</option>
                     <option>Minimalist</option>
                   </select>
