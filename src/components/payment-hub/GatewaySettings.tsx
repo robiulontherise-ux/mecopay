@@ -590,6 +590,7 @@ export default function GatewaySettings({ brands, isAdmin }: GatewaySettingsProp
         <div className="space-y-4">
           <div className="bg-slate-900/50 border border-slate-800 rounded-lg p-4 text-sm text-blue-400">
             Showing wallets and merchant gateways for all brands.
+            <p className="mt-1 text-xs text-cyan-300">Reminder: add Payment Amount Type, Amount Format, Fee Amount, Charge Type, Show Fee Separately, and Currency to each gateway. Reference image: Telegram Saved Messages.</p>
           </div>
           
           <div className="bg-slate-900/40 border border-slate-800 rounded-xl flex flex-col h-[calc(100vh-250px)] min-h-[400px] w-full">

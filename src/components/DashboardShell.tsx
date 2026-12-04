@@ -38,17 +38,6 @@ import { useLocale } from '../lib/LocaleContext';
 import { getProfileCopy } from '../lib/profileLocalization';
 import { motherWriteMedia, motherWriteProfile, dataUrlToBlob } from '../lib/motherWrite';
 import { ASIA_COUNTRIES, AFRICA_COUNTRIES } from '../lib/countries';
-import { WORLD_COUNTRIES } from '../lib/worldCountries';
-
-const BRAND_CURRENCY_OPTIONS = [
-  'AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SYP', 'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWL'
-];
-
-const COUNTRY_CURRENCY_MAP: Record<string, string> = {
-  AE: 'AED', AF: 'AFN', AL: 'ALL', AM: 'AMD', AR: 'ARS', AU: 'AUD', AZ: 'AZN', BA: 'BAM', BD: 'BDT', BG: 'BGN', BH: 'BHD', BI: 'BIF', BN: 'BND', BO: 'BOB', BR: 'BRL', BW: 'BWP', BY: 'BYN', BZ: 'BZD', CA: 'CAD', CD: 'CDF', CH: 'CHF', CL: 'CLP', CM: 'XAF', CN: 'CNY', CO: 'COP', CR: 'CRC', CV: 'CVE', CZ: 'CZK', DE: 'EUR', DJ: 'DJF', DK: 'DKK', DO: 'DOP', DZ: 'DZD', EG: 'EGP', ES: 'EUR', ET: 'ETB', FI: 'EUR', FJ: 'FJD', FR: 'EUR', GB: 'GBP', GE: 'GEL', GH: 'GHS', GM: 'GMD', GN: 'GNF', GR: 'EUR', GT: 'GTQ', GY: 'GYD', HK: 'HKD', HN: 'HNL', HR: 'EUR', HT: 'HTG', HU: 'HUF', ID: 'IDR', IE: 'EUR', IL: 'ILS', IN: 'INR', IQ: 'IQD', IS: 'ISK', IT: 'EUR', JM: 'JMD', JO: 'JOD', JP: 'JPY', KE: 'KES', KG: 'KGS', KH: 'KHR', KR: 'KRW', KW: 'KWD', KZ: 'KZT', LA: 'LAK', LB: 'LBP', LK: 'LKR', LR: 'LRD', LS: 'LSL', LY: 'LYD', MA: 'MAD', MD: 'MDL', MG: 'MGA', MK: 'MKD', MM: 'MMK', MN: 'MNT', MO: 'MOP', MR: 'MRU', MU: 'MUR', MV: 'MVR', MW: 'MWK', MX: 'MXN', MY: 'MYR', MZ: 'MZN', NA: 'NAD', NG: 'NGN', NI: 'NIO', NL: 'EUR', NO: 'NOK', NP: 'NPR', NZ: 'NZD', OM: 'OMR', PA: 'PAB', PE: 'PEN', PG: 'PGK', PH: 'PHP', PK: 'PKR', PL: 'PLN', PT: 'EUR', PY: 'PYG', QA: 'QAR', RO: 'RON', RS: 'RSD', RU: 'RUB', RW: 'RWF', SA: 'SAR', SC: 'SCR', SD: 'SDG', SE: 'SEK', SG: 'SGD', SI: 'EUR', SK: 'EUR', SL: 'SLE', SN: 'XOF', SO: 'SOS', SR: 'SRD', SS: 'SSP', ST: 'STN', SV: 'USD', SY: 'SYP', SZ: 'SZL', TD: 'XAF', TH: 'THB', TJ: 'TJS', TM: 'TMT', TN: 'TND', TR: 'TRY', TT: 'TTD', TW: 'TWD', TZ: 'TZS', UA: 'UAH', UG: 'UGX', US: 'USD', UY: 'UYU', UZ: 'UZS', VE: 'VES', VN: 'VND', VU: 'VUV', WS: 'WST', YE: 'YER', ZA: 'ZAR', ZM: 'ZMW', ZW: 'ZWL'
-};
-
-const getCurrencyForCountry = (countryCode: string) => COUNTRY_CURRENCY_MAP[countryCode] || 'USD';
 
 function displayLoginIdentifier(email?: string | null): string {
   if (!email) return '';
@@ -454,14 +443,14 @@ export default function DashboardShell() {
     allow_youtube: false,
     logo_url: '',
     support_email: '',
-    verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false,
-    payment_amount_type: '',
-    amount_format: '',
-    country: '',
-    currency: '',
-    transaction_fee: '',
-    transaction_fee_type: 'fixed',
-    show_fee_breakdown: false
+    support_phone: '',
+    whatsapp_number: '',
+    whatsapp_username: '',
+    support_page_url: '',
+    facebook_page_url: '',
+    telegram_number: '',
+    telegram_username: '',
+    verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false
   });
 
   // Fetch Brands from Supabase
@@ -629,14 +618,14 @@ export default function DashboardShell() {
       allow_youtube: false,
       logo_url: '',
       support_email: '',
-      verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false,
-      payment_amount_type: '',
-      amount_format: '',
-      country: '',
-      currency: '',
-      transaction_fee: '',
-      transaction_fee_type: 'fixed',
-      show_fee_breakdown: false
+      support_phone: '',
+      whatsapp_number: '',
+      whatsapp_username: '',
+      support_page_url: '',
+      facebook_page_url: '',
+      telegram_number: '',
+      telegram_username: '',
+      verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false
     });
     setShowBrandModal(true);
   };
@@ -654,13 +643,13 @@ export default function DashboardShell() {
       allow_youtube: !!brand.redirect_links?.allow_youtube,
       logo_url: brand.logo_url || '',
       support_email: brand.support_email || '',
-      payment_amount_type: brand.payment_amount_type || '',
-      amount_format: brand.amount_format || '',
-      country: brand.redirect_links?.country || '',
-      currency: brand.redirect_links?.currency || '',
-      transaction_fee: brand.transaction_fee == null ? '' : String(brand.transaction_fee),
-      transaction_fee_type: brand.transaction_fee_type || 'fixed',
-      show_fee_breakdown: brand.redirect_links?.show_fee_breakdown ?? false,
+      support_phone: brand.support_phone || '',
+      whatsapp_number: brand.whatsapp_number || '',
+      whatsapp_username: brand.whatsapp_username || '',
+      support_page_url: brand.support_page_url || '',
+      facebook_page_url: brand.facebook_page_url || '',
+      telegram_number: brand.telegram_number || '',
+      telegram_username: brand.telegram_username || '',
       verify_trx_id: brand.redirect_links?.verify_trx_id ?? false,
       verify_phone: brand.redirect_links?.verify_phone ?? true,
       merchant_api: (typeof brand.merchant_api === 'boolean') ? brand.merchant_api : (brand.redirect_links?.merchant_api ?? true),
@@ -677,19 +666,26 @@ export default function DashboardShell() {
       return;
     }
 
+    const existingBrand = editingBrandId ? brands.find((brand) => brand.id === editingBrandId) : null;
+    const existingRedirectLinks = existingBrand?.redirect_links || {};
+    const nullableText = (value: string) => value.trim() || null;
     const dbPayload = {
       name: brandForm.name.trim(),
       website_url: brandForm.website_url,
       logo_url: brandForm.logo_url,
       support_email: brandForm.support_email,
-      payment_amount_type: brandForm.payment_amount_type,
-      amount_format: brandForm.amount_format,
-      transaction_fee: brandForm.transaction_fee.trim() === '' ? null : Number(brandForm.transaction_fee),
-      transaction_fee_type: brandForm.transaction_fee_type,
+      support_phone: nullableText(brandForm.support_phone),
+      whatsapp_number: nullableText(brandForm.whatsapp_number),
+      whatsapp_username: nullableText(brandForm.whatsapp_username),
+      support_page_url: nullableText(brandForm.support_page_url),
+      facebook_page_url: nullableText(brandForm.facebook_page_url),
+      telegram_number: nullableText(brandForm.telegram_number),
+      telegram_username: nullableText(brandForm.telegram_username),
       personal_api: Boolean(brandForm.personal_api),
       merchant_api: Boolean(brandForm.merchant_api),
       international_api: Boolean(brandForm.international_api),
       redirect_links: {
+        ...existingRedirectLinks,
         allow_telegram: brandForm.allow_telegram,
         allow_tally: brandForm.allow_tally,
         allow_facebook: brandForm.allow_facebook,
@@ -698,10 +694,7 @@ export default function DashboardShell() {
         verify_phone: brandForm.personal_api ? brandForm.verify_phone : false,
         merchant_api: brandForm.merchant_api,
         personal_api: brandForm.personal_api,
-        international_api: brandForm.international_api,
-        country: brandForm.country,
-        currency: brandForm.currency,
-        show_fee_breakdown: brandForm.show_fee_breakdown
+        international_api: brandForm.international_api
       }
     };
     
@@ -775,8 +768,7 @@ export default function DashboardShell() {
       setShowBrandModal(false);
       setEditingBrandId(null);
       setBrandForm({
-        name: '', website_url: '', allow_telegram: false, allow_tally: false, allow_facebook: false, allow_whatsapp: false, allow_drive: false, allow_youtube: false, logo_url: '', support_email: '', verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false,
-        payment_amount_type: '', amount_format: '', country: '', currency: '', transaction_fee: '', transaction_fee_type: 'fixed', show_fee_breakdown: false
+        name: '', website_url: '', allow_telegram: false, allow_tally: false, allow_facebook: false, allow_whatsapp: false, allow_drive: false, allow_youtube: false, logo_url: '', support_email: '', support_phone: '', whatsapp_number: '', whatsapp_username: '', support_page_url: '', facebook_page_url: '', telegram_number: '', telegram_username: '', verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false
       });
     }
   };
@@ -4183,24 +4175,33 @@ export default function DashboardShell() {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-300 mb-1">Support Phone</label>
-                      <input type="tel" placeholder="+1XXXXXXXXXX / +8801XXXXXXXXX" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 font-mono" />
+                      <input type="tel" value={brandForm.support_phone} onChange={(e) => setBrandForm({ ...brandForm, support_phone: e.target.value })} placeholder="+8801XXXXXXXXX" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 font-mono" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-300 mb-1">WhatsApp Number</label>
-                      <input type="text" placeholder="+1XXXXXXXXXX / +8801XXXXXXXXX" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 font-mono" />
+                      <input type="tel" value={brandForm.whatsapp_number} onChange={(e) => setBrandForm({ ...brandForm, whatsapp_number: e.target.value })} placeholder="+8801XXXXXXXXX (optional)" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 font-mono" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-300 mb-1">WhatsApp Username</label>
+                      <input type="text" value={brandForm.whatsapp_username} onChange={(e) => setBrandForm({ ...brandForm, whatsapp_username: e.target.value })} placeholder="Username (optional)" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-300 mb-1">Support Page Link</label>
-                      <input type="text" placeholder="https://example.com/support" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+                      <input type="url" value={brandForm.support_page_url} onChange={(e) => setBrandForm({ ...brandForm, support_page_url: e.target.value })} placeholder="https://example.com/support" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-300 mb-1">Facebook Page Link</label>
-                      <input type="url" placeholder="e.g., https://facebook.com/mecopay" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+                      <input type="url" value={brandForm.facebook_page_url} onChange={(e) => setBrandForm({ ...brandForm, facebook_page_url: e.target.value })} placeholder="https://facebook.com/mecopay" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-300 mb-1">Telegram Number</label>
+                      <input type="tel" value={brandForm.telegram_number} onChange={(e) => setBrandForm({ ...brandForm, telegram_number: e.target.value })} placeholder="+8801XXXXXXXXX (optional)" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 font-mono" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-300 mb-1">Telegram Username</label>
-                      <input type="text" placeholder="e.g., @mecopay_support" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+                      <input type="text" value={brandForm.telegram_username} onChange={(e) => setBrandForm({ ...brandForm, telegram_username: e.target.value })} placeholder="@mecopay_support (optional)" className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
                     </div>
+                    <p className="md:col-span-2 text-xs text-slate-500">WhatsApp/Telegram-এর ক্ষেত্রে number, username—যেকোনো একটি বা দুটোই দিতে পারবেন।</p>
                   </div>
                 </div>
 
@@ -4323,106 +4324,6 @@ export default function DashboardShell() {
                     </button>
                   </div>
                 </div>}
-
-                <p className="text-xs leading-5 text-slate-400 mb-3">এখানে Country, Currency, Amount, Fixed Fee অথবা Percentage সেট করলে সেগুলো এই Brand-এর সব Gateway-এর জন্য default/common configuration হিসেবে প্রযোজ্য হবে। প্রয়োজন হলে Payment Hub-এর Gateway Settings থেকে Gateway-wise configuration করা যাবে। এই Brand-level value না দিলেও Brand তৈরি করা যাবে।</p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-1">Country</label>
-                    <select
-                      value={brandForm.country}
-                      onChange={(e) => setBrandForm(prev => ({ ...prev, country: e.target.value, currency: e.target.value ? getCurrencyForCountry(e.target.value) : '' }))}
-                      className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
-                    >
-                      <option value="">Select country</option>
-                      {WORLD_COUNTRIES.filter(country => country.code !== 'GLOBAL').sort((a, b) => a.name.localeCompare(b.name)).map(country => (
-                        <option key={country.code} value={country.code}>{country.flag} {country.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-1">Currency</label>
-                    <select
-                      value={brandForm.currency}
-                      onChange={(e) => setBrandForm({...brandForm, currency: e.target.value})}
-                      className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
-                    >
-                      <option value="">Select currency</option>
-                      {BRAND_CURRENCY_OPTIONS.slice().sort().map(currency => <option key={currency} value={currency}>{currency}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-1">Payment Amount Type</label>
-                    <select 
-                      value={brandForm.payment_amount_type} 
-                      onChange={(e) => setBrandForm({...brandForm, payment_amount_type: e.target.value})}
-                      className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
-                    >
-                      <option value="">Select payment amount type</option>
-                      <option value="equal">Equal Amount Only</option>
-                      <option value="allow_overpayment">Allow Overpayment</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-1">Amount Format</label>
-                    <select 
-                      value={brandForm.amount_format} 
-                      onChange={(e) => setBrandForm({...brandForm, amount_format: e.target.value})}
-                      className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
-                    >
-                      <option value="">Select amount format</option>
-                      <option value="as_is">As Is (20.40 &rarr; 20.40)</option>
-                      <option value="round_up">Round Up (20.40 &rarr; 21.00)</option>
-                    </select>
-                  </div>
-                  <div className="md:col-span-2 rounded-xl border border-slate-700 bg-[#202a3d] p-4">
-                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-3">
-                      <div>
-                        <label className="block text-sm font-medium text-slate-200">Transaction Fee + VAT + Tax <span className="text-xs font-normal text-slate-400">(Optional)</span></label>
-                      </div>
-                      <span className="text-xs font-semibold text-blue-300">Currency: {brandForm.currency}</span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-medium text-slate-400 mb-1">Amount (Optional)</label>
-                        <input
-                          type="number"
-                          placeholder="Optional"
-                          value={brandForm.transaction_fee}
-                          onChange={(e) => setBrandForm({...brandForm, transaction_fee: e.target.value})}
-                          className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
-                          min="0"
-                          step="0.1"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-400 mb-1">Charge Type</label>
-                        <select
-                          value={brandForm.transaction_fee_type}
-                          onChange={(e) => setBrandForm({...brandForm, transaction_fee_type: e.target.value})}
-                          className="w-full bg-[#242d42] border border-slate-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none"
-                        >
-                          <option value="fixed">{brandForm.currency ? `Fixed (${brandForm.currency})` : 'Fixed Amount'}</option>
-                          <option value="percentage">Percentage (%)</option>
-                        </select>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={brandForm.show_fee_breakdown}
-                      onClick={() => setBrandForm(prev => ({ ...prev, show_fee_breakdown: !prev.show_fee_breakdown }))}
-                      className="mt-4 flex w-full items-center justify-between rounded-lg border border-slate-700 bg-[#242d42] px-3 py-2.5 text-left"
-                    >
-                      <span>
-                        <span className="block text-sm font-medium text-slate-200">Show Transaction Fee + VAT + Tax Separately</span>
-                      </span>
-                      <span className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${brandForm.show_fee_breakdown ? 'bg-blue-600' : 'bg-slate-600'}`}>
-                        <span className={`inline-block h-5 w-5 translate-y-0.5 rounded-full bg-white transition-transform ${brandForm.show_fee_breakdown ? 'translate-x-5' : 'translate-x-0.5'}`} />
-                      </span>
-                    </button>
-                    <p className="text-[11px] text-slate-500 mt-2">These optional Brand-level values apply to all gateways by default. If you leave them unset, or need a different value, configure it separately for the relevant gateway.</p>
-                  </div>
-                </div>
 
                 <div className="mb-4">
                   <div className="flex items-center gap-2 mb-1">
