@@ -288,7 +288,7 @@ function publicBrand(row: any, env: Env) {
   const key = storedLogo?.startsWith('r2://') ? storedLogo.slice(5) : null;
   const base = String(env.BRAND_MEDIA_PUBLIC_BASE_URL || '').replace(/\/$/, '');
   return { ...row, id: String(row.id), user_id: row.user_id ? String(row.user_id) : null,
-    logo_url: key && base ? `${base}/${key.split('/').map(encodeURIComponent).join('/')}` : (key ? null : storedLogo) };
+    logo_url: key && base ? `${base}/${key.split('/').map(encodeURIComponent).join('/')}` : (key ? `/api/mother-read/brands/${encodeURIComponent(String(row.id))}/image` : storedLogo) };
 }
 
 function randomToken(bytes = 32) {
