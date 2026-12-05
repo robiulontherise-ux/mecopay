@@ -17,7 +17,7 @@ bucket_name = "mecopay-kyc"
 
 [[r2_buckets]]
 binding = "BRAND_MEDIA"
-bucket_name = "mecopay-media"
+bucket_name = "mecopay-brand-media"
 
 [[hyperdrive]]
 binding = "HYPERDRIVE"
