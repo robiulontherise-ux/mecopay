@@ -37,6 +37,7 @@ import { getFeatureCopy, getHeroChunks, getSectionCopy, getTickerCopy } from '..
 import { useLocale } from '../lib/LocaleContext';
 import { getProfileCopy } from '../lib/profileLocalization';
 import { motherWriteMedia, motherWriteProfile, dataUrlToBlob } from '../lib/motherWrite';
+import { readBrands, createBrand, updateBrand, deleteBrand } from '../lib/brands';
 import { ASIA_COUNTRIES, AFRICA_COUNTRIES } from '../lib/countries';
 
 function displayLoginIdentifier(email?: string | null): string {
@@ -453,21 +454,13 @@ export default function DashboardShell() {
     verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false
   });
 
-  // Fetch Brands from Supabase
+  // Fetch the authenticated client's brands from MotherRead. The list is the
+  // shared in-memory source for the brand page and every service dropdown.
   const fetchBrands = async () => {
     setIsLoadingBrands(true);
     try {
       if (user?.id) {
-        const { data, error } = await supabase
-          .from("brands")
-          .select("*")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false });
-        if (!error && data) {
-          setBrands(data);
-        } else {
-          setBrands([]);
-        }
+        setBrands(await readBrands());
       } else {
         setBrands([]);
       }
@@ -698,73 +691,20 @@ export default function DashboardShell() {
       }
     };
     
-    let updatedList = [...brands];
-
     try {
       if (editingBrandId) {
-        if (user?.id) {
-          try {
-            const { data, error } = await supabase
-              .from('brands')
-              .update(dbPayload)
-              .eq('id', editingBrandId)
-              .select();
-            if (!error && data && data.length > 0) {
-              updatedList = brands.map(b => b.id === editingBrandId ? data[0] : b);
-              showToast("Updated successfully!", 'success');
-              // 🚀 Auto-sync to Cloudflare Edge KV via Edge Function
-              supabase.functions.invoke('cloudflare-custom-hostname', {
-                body: { action: 'sync_brand', brand_id: editingBrandId }
-              }).catch(err => console.warn('Edge KV sync error:', err));
-            } else {
-              throw new Error(error?.message || "Failed to update brand");
-            }
-          } catch(e) {
-            console.error(e);
-            showToast("Failed to update!", 'error');
-          }
-        }
+        const updated = await updateBrand(String(editingBrandId), dbPayload as any);
+        setBrands(prev => prev.map(b => String(b.id) === String(editingBrandId) ? updated : b));
+        showToast("Updated successfully!", 'success');
       } else {
-        if (user?.id) {
-          try {
-            const apiKey = 'mp_live_' + crypto.randomUUID().replace(/-/g, '');
-            const webhookSecret = 'whsec_' + crypto.randomUUID().replace(/-/g, '');
-            
-            const insertPayload = {
-              user_id: user.id,
-              api_key: apiKey,
-              webhook_secret: webhookSecret,
-              ...dbPayload
-            };
-            
-            const { data, error } = await supabase
-              .from('brands')
-              .insert(insertPayload)
-              .select();
-              
-            if (error) {
-              console.error("Database error:", error);
-              throw new Error(error.message || "Failed to create brand");
-            }
-            
-            if (data && data.length > 0) {
-              updatedList = [data[0], ...brands];
-              showToast("Created successfully!", "success");
-              // 🚀 Auto-sync to Cloudflare Edge KV via Edge Function
-              supabase.functions.invoke('cloudflare-custom-hostname', {
-                body: { action: 'sync_brand', brand_id: data[0].id }
-              }).catch(err => console.warn('Edge KV sync error:', err));
-            }
-          } catch(e: any) {
-            console.error(e);
-            showToast("Failed to create!", "error");
-          }
-        }
+        const created = await createBrand(dbPayload as any);
+        setBrands(prev => [created, ...prev]);
+        showToast("Created successfully!", "success");
       }
     } catch (err) {
       console.error(err);
+      showToast(editingBrandId ? "Failed to update!" : "Failed to create!", 'error');
     } finally {
-      setBrands(updatedList);
       setShowBrandModal(false);
       setEditingBrandId(null);
       setBrandForm({
@@ -805,9 +745,8 @@ export default function DashboardShell() {
         const { error: linkErr } = await supabase.from('payment_links').delete().eq('brand_id', id);
         if (linkErr) throw linkErr;
         
-        // 4. Finally, delete the brand itself
-        const { error: brandErr } = await supabase.from('brands').delete().eq('id', id);
-        if (brandErr) throw brandErr;
+        // 4. Finally, delete the brand itself through the ownership-scoped Worker.
+        await deleteBrand(String(id));
       }
       
       const filtered = brands.filter(b => b.id !== id);

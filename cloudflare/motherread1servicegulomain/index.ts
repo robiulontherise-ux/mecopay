@@ -3,12 +3,14 @@ import { neon } from '@neondatabase/serverless';
 interface Env {
   HYPERDRIVE: { connectionString: string };
   kyc: R2Bucket;
+  BRAND_MEDIA: R2Bucket;
   BETTER_AUTH_URL?: string;
   ALLOWED_ORIGIN?: string;
+  BRAND_MEDIA_PUBLIC_BASE_URL?: string;
 }
 
 type Claims = Record<string, unknown> & { sub: string; exp: number; iat: number; iss?: string; aud?: string; surface?: string };
-type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<any[]>;
+type Sql = ((strings: TemplateStringsArray, ...values: unknown[]) => Promise<any[]>) & { unsafe: (query: string, values?: unknown[]) => Promise<any[]> };
 type Profile = Record<string, unknown> & {
   id: string;
   profile_image_key?: string | null;
@@ -127,6 +129,56 @@ async function getIdentity(env: Env, claims: Claims) {
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
   return readIdentityAndProfile(sql, claims);
 }
+
+const BRAND_COLUMNS = `id, user_id, name, website_url, logo_url,
+  api_key, webhook_secret,
+  support_email, support_phone, whatsapp_number, whatsapp_username,
+  support_page_url, facebook_page_url, telegram_number, telegram_username,
+  personal_api, merchant_api, international_api, redirect_links,
+  created_at, updated_at`;
+
+function publicBrand(row: any, env: Env) {
+  const storedLogo = row.logo_url ? String(row.logo_url) : null;
+  const logoKey = storedLogo?.startsWith('r2://') ? storedLogo.slice(5) : null;
+  const base = String(env.BRAND_MEDIA_PUBLIC_BASE_URL || '').replace(/\/$/, '');
+  return {
+    ...row,
+    id: String(row.id),
+    user_id: row.user_id ? String(row.user_id) : null,
+    logo_url: logoKey && base ? `${base}/${logoKey.split('/').map(encodeURIComponent).join('/')}` : (logoKey ? null : storedLogo)
+  };
+}
+
+async function brands(request: Request, env: Env, claims: Claims) {
+  const identity = await getIdentity(env, claims);
+  const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
+  const rows = await sql.unsafe(`select ${BRAND_COLUMNS} from mecopay_heart.brands where user_id = $1 order by created_at desc`, [identity.userId]);
+  return json({ brands: rows.map(row => publicBrand(row, env)) }, 200, originHeaders(request, env));
+}
+
+async function brandCredentials(request: Request, env: Env, claims: Claims, brandId: string) {
+  const identity = await getIdentity(env, claims);
+  const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
+  const rows = await sql.unsafe(`select id, api_key, webhook_secret from mecopay_heart.brands where id = $1 and user_id = $2 limit 1`, [brandId, identity.userId]);
+  if (!rows[0]) return json({ error: 'BRAND_NOT_FOUND' }, 404, originHeaders(request, env));
+  return json({ brand: { id: String(rows[0].id), api_key: rows[0].api_key || null, webhook_secret: rows[0].webhook_secret || null } }, 200, originHeaders(request, env));
+}
+
+async function brandImage(request: Request, env: Env, claims: Claims, brandId: string) {
+  const identity = await getIdentity(env, claims);
+  const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
+  const rows = await sql.unsafe(`select logo_url from mecopay_heart.brands where id = $1 and user_id = $2 limit 1`, [brandId, identity.userId]);
+  const storedLogo = rows[0]?.logo_url ? String(rows[0].logo_url) : '';
+  const key = storedLogo.startsWith('r2://') ? storedLogo.slice(5) : '';
+  if (!key) return new Response('Not found', { status: 404, headers: originHeaders(request, env) });
+  const object = await env.BRAND_MEDIA.get(key);
+  if (!object) return new Response('Not found', { status: 404, headers: originHeaders(request, env) });
+  const headers = new Headers(originHeaders(request, env));
+  headers.set('cache-control', 'private, max-age=300');
+  headers.set('content-type', object.httpMetadata?.contentType || 'application/octet-stream');
+  headers.set('x-content-type-options', 'nosniff');
+  return new Response(object.body, { headers });
+}
 async function session(request: Request, env: Env, claims: Claims) {
   const identity = await getIdentity(env, claims);
   return json(identity.profile ? safeProfile(identity.profile) : null, 200, originHeaders(request, env));
@@ -162,6 +214,11 @@ export default {
     try {
       if (url.pathname === '/api/mother-read/session') return await session(request, env, claims);
       if (url.pathname === '/api/mother-read/media') return await media(request, env, claims);
+      if (url.pathname === '/api/mother-read/brands') return await brands(request, env, claims);
+      const credentialsMatch = url.pathname.match(/^\/api\/mother-read\/brands\/([^/]+)\/credentials$/);
+      if (credentialsMatch) return await brandCredentials(request, env, claims, decodeURIComponent(credentialsMatch[1]));
+      const imageMatch = url.pathname.match(/^\/api\/mother-read\/brands\/([^/]+)\/image$/);
+      if (imageMatch) return await brandImage(request, env, claims, decodeURIComponent(imageMatch[1]));
       return json({ error: 'NOT_FOUND' }, 404, headers);
     } catch (error) {
       console.error('[motherread1servicegulomain]', error instanceof Error ? error.message : 'READ_FAILED');

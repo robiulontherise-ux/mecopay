@@ -9,10 +9,15 @@ routes = [{ pattern = "mecopay.space/api/mother-write*", zone_name = "mecopay.sp
 [vars]
 BETTER_AUTH_URL = "https://mecopay.space"
 ALLOWED_ORIGIN = "https://mecopay.space"
+BRAND_MEDIA_PUBLIC_BASE_URL = ""
 
 [[r2_buckets]]
 binding = "KYC_BUCKET"
 bucket_name = "mecopay-kyc"
+
+[[r2_buckets]]
+binding = "BRAND_MEDIA"
+bucket_name = "mecopay-media"
 
 [[hyperdrive]]
 binding = "HYPERDRIVE"
