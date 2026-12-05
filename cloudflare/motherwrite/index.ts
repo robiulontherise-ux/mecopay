@@ -291,6 +291,19 @@ function publicBrand(row: any, env: Env) {
     logo_url: key && base ? `${base}/${key.split('/').map(encodeURIComponent).join('/')}` : (key ? `/api/mother-read/brands/${encodeURIComponent(String(row.id))}/image` : storedLogo) };
 }
 
+function brandCacheKey(userId: string) {
+  return new Request(`https://mecopay.space/__mother-brand-cache/${encodeURIComponent(userId)}`);
+}
+
+async function refreshBrandCache(sql: Sql, env: Env, userId: string) {
+  await caches.default.delete(brandCacheKey(userId));
+  const rows = await sql.unsafe(`select ${BRAND_COLUMNS} from mecopay_heart.brands where user_id = $1 order by created_at desc`, [userId]);
+  const response = new Response(JSON.stringify({ brands: rows.map(row => publicBrand(row, env)) }), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store', 'x-mecopay-brand-cache': 'worker' }
+  });
+  await caches.default.put(brandCacheKey(userId), response);
+}
+
 function randomToken(bytes = 32) {
   const value = new Uint8Array(bytes);
   crypto.getRandomValues(value);
@@ -372,7 +385,9 @@ async function createBrand(request: Request, env: Env, claims: Claims) {
       values.support_page_url || null, values.facebook_page_url || null, values.telegram_number || null,
       values.telegram_username || null, Boolean(values.personal_api), Boolean(values.merchant_api),
       Boolean(values.international_api), values.redirect_links || {}]);
-    return rows[0] ? publicBrand(rows[0], env) : (() => { throw new Error('MOTHER_WRITE_FAILED'); })();
+    if (!rows[0]) throw new Error('MOTHER_WRITE_FAILED');
+    await refreshBrandCache(sql, env, identity.userId);
+    return publicBrand(rows[0], env);
   } catch (error) {
     if (uploaded.key) await env.BRAND_MEDIA.delete(uploaded.key).catch(() => undefined);
     throw error;
@@ -407,6 +422,7 @@ async function updateBrand(request: Request, env: Env, claims: Claims, brandId: 
       brandId, identity.userId]);
   if (!rows[0]) throw new Error('BRAND_NOT_FOUND');
   if (uploaded.key && oldKey && uploaded.key !== oldKey) await env.BRAND_MEDIA.delete(oldKey).catch(() => undefined);
+  await refreshBrandCache(sql, env, identity.userId);
   return publicBrand(rows[0], env);
 }
 
@@ -417,6 +433,7 @@ async function deleteBrand(request: Request, env: Env, claims: Claims, brandId: 
   if (!rows[0]) throw new Error('BRAND_NOT_FOUND');
   const logo = rows[0].logo_url ? String(rows[0].logo_url) : '';
   if (logo.startsWith('r2://')) await env.BRAND_MEDIA.delete(logo.slice(5)).catch(() => undefined);
+  await refreshBrandCache(sql, env, identity.userId);
   return { ok: true };
 }
 

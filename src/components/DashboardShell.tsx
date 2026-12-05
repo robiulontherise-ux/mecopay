@@ -595,7 +595,7 @@ export default function DashboardShell() {
   useEffect(() => {
     fetchBrands();
     fetchWebhooks();
-  }, [user, activeSubMenu]);
+  }, [user]);
 
   // Handle Create / Edit Brand Modal
     const handleOpenCreateBrand = () => {

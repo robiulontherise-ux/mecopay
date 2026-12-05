@@ -149,11 +149,45 @@ function publicBrand(row: any, env: Env) {
   };
 }
 
+function brandCacheKey(userId: string) {
+  return new Request(`https://mecopay.space/__mother-brand-cache/${encodeURIComponent(userId)}`);
+}
+
+async function queryBrands(sql: Sql, userId: string, env: Env) {
+  const rows = await sql.unsafe(`select ${BRAND_COLUMNS} from mecopay_heart.brands where user_id = $1 order by created_at desc`, [userId]);
+  return rows.map(row => publicBrand(row, env));
+}
+
+async function putBrandCache(userId: string, brandRows: any[]) {
+  const response = new Response(JSON.stringify({ brands: brandRows }), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store', 'x-mecopay-brand-cache': 'worker' }
+  });
+  await caches.default.put(brandCacheKey(userId), response);
+}
+
+export async function refreshBrandCache(userId: string, env: Env) {
+  const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
+  const brandRows = await queryBrands(sql, userId, env);
+  await putBrandCache(userId, brandRows);
+  return brandRows;
+}
+
 async function brands(request: Request, env: Env, claims: Claims) {
   const identity = await getIdentity(env, claims);
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
-  const rows = await sql.unsafe(`select ${BRAND_COLUMNS} from mecopay_heart.brands where user_id = $1 order by created_at desc`, [identity.userId]);
-  return json({ brands: rows.map(row => publicBrand(row, env)) }, 200, originHeaders(request, env));
+  const cached = await caches.default.match(brandCacheKey(identity.userId));
+  if (cached) {
+    const headers = new Headers(originHeaders(request, env));
+    headers.set('content-type', 'application/json; charset=utf-8');
+    headers.set('cache-control', 'no-store');
+    headers.set('x-mecopay-brand-cache', 'hit');
+    return new Response(cached.body, { status: 200, headers });
+  }
+  const brandRows = await queryBrands(sql, identity.userId, env);
+  await putBrandCache(identity.userId, brandRows);
+  const headers = new Headers(originHeaders(request, env));
+  headers.set('x-mecopay-brand-cache', 'miss');
+  return json({ brands: brandRows }, 200, headers);
 }
 
 async function brandCredentials(request: Request, env: Env, claims: Claims, brandId: string) {
