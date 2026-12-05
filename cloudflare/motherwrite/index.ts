@@ -406,21 +406,27 @@ async function updateBrand(request: Request, env: Env, claims: Claims, brandId: 
   const oldLogo = current[0].logo_url ? String(current[0].logo_url) : null;
   const oldKey = oldLogo?.startsWith('r2://') ? oldLogo.slice(5) : null;
   const preservedLogo = typeof values.logo_url === 'string' && values.logo_url.startsWith('/api/mother-read/brands/') ? oldLogo : null;
-  const rows = await sql.unsafe(`update mecopay_heart.brands set
-    name=$1, website_url=$2, logo_key=$3, logo_url=$4, support_email=$5, support_phone=$6,
-    whatsapp_number=$7, whatsapp_username=$8, support_page_url=$9, facebook_page_url=$10,
-    telegram_number=$11, telegram_username=$12, personal_api=$13, merchant_api=$14,
-    international_api=$15, redirect_links=$16, updated_at=now()
-    where id=$17 and user_id=$18 returning ${BRAND_COLUMNS}`,
-    [String(values.name ?? current[0].name).trim(), values.website_url ?? current[0].website_url,
-      uploaded.key ? (uploaded.url || uploaded.ref) : (preservedLogo ?? dataUrlOrNull(values.logo_url) ?? current[0].logo_url),
-      values.support_email ?? current[0].support_email, values.support_phone ?? current[0].support_phone,
-      values.whatsapp_number ?? current[0].whatsapp_number, values.whatsapp_username ?? current[0].whatsapp_username,
-      values.support_page_url ?? current[0].support_page_url, values.facebook_page_url ?? current[0].facebook_page_url,
-      values.telegram_number ?? current[0].telegram_number, values.telegram_username ?? current[0].telegram_username,
-      values.personal_api ?? current[0].personal_api, values.merchant_api ?? current[0].merchant_api,
-      values.international_api ?? current[0].international_api, values.redirect_links ?? current[0].redirect_links,
-      brandId, identity.userId]);
+  let rows;
+  try {
+    rows = await sql.unsafe(`update mecopay_heart.brands set
+      name=$1, website_url=$2, logo_key=$3, logo_url=$4, support_email=$5, support_phone=$6,
+      whatsapp_number=$7, whatsapp_username=$8, support_page_url=$9, facebook_page_url=$10,
+      telegram_number=$11, telegram_username=$12, personal_api=$13, merchant_api=$14,
+      international_api=$15, redirect_links=$16, updated_at=now()
+      where id=$17 and user_id=$18 returning ${BRAND_COLUMNS}`,
+      [String(values.name ?? current[0].name).trim(), values.website_url ?? current[0].website_url,
+        uploaded.key ? (uploaded.url || uploaded.ref) : (preservedLogo ?? dataUrlOrNull(values.logo_url) ?? current[0].logo_url),
+        values.support_email ?? current[0].support_email, values.support_phone ?? current[0].support_phone,
+        values.whatsapp_number ?? current[0].whatsapp_number, values.whatsapp_username ?? current[0].whatsapp_username,
+        values.support_page_url ?? current[0].support_page_url, values.facebook_page_url ?? current[0].facebook_page_url,
+        values.telegram_number ?? current[0].telegram_number, values.telegram_username ?? current[0].telegram_username,
+        values.personal_api ?? current[0].personal_api, values.merchant_api ?? current[0].merchant_api,
+        values.international_api ?? current[0].international_api, values.redirect_links ?? current[0].redirect_links,
+        brandId, identity.userId]);
+  } catch (error) {
+    if (uploaded.key) await env.BRAND_MEDIA.delete(uploaded.key).catch(() => undefined);
+    throw error;
+  }
   if (!rows[0]) throw new Error('BRAND_NOT_FOUND');
   if (uploaded.key && oldKey && uploaded.key !== oldKey) await env.BRAND_MEDIA.delete(oldKey).catch(() => undefined);
   await refreshBrandCache(sql, env, identity.userId);
