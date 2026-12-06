@@ -288,6 +288,7 @@ function publicBrand(row: any, env: Env) {
   const key = storedLogo?.startsWith('r2://') ? storedLogo.slice(5) : null;
   const base = String(env.BRAND_MEDIA_PUBLIC_BASE_URL || '').replace(/\/$/, '');
   return { ...row, id: String(row.id), user_id: row.user_id ? String(row.user_id) : null,
+    logo_ref: storedLogo,
     logo_url: key && base ? `${base}/${key.split('/').map(encodeURIComponent).join('/')}` : (key ? `/api/mother-read/brands/${encodeURIComponent(String(row.id))}/image` : storedLogo) };
 }
 
@@ -333,7 +334,7 @@ async function readBrandPayload(request: Request) {
   if (contentType.includes('multipart/form-data')) {
     const form = await request.formData();
     const values: Record<string, any> = {};
-    for (const key of ['name', 'website_url', 'logo_url', 'support_email', 'support_phone', 'whatsapp_number', 'whatsapp_username', 'support_page_url', 'facebook_page_url', 'telegram_number', 'telegram_username', 'personal_api', 'merchant_api', 'international_api', 'redirect_links']) values[key] = parseMaybe(form.get(key));
+    for (const key of ['name', 'website_url', 'logo_url', 'logo_ref', 'support_email', 'support_phone', 'whatsapp_number', 'whatsapp_username', 'support_page_url', 'facebook_page_url', 'telegram_number', 'telegram_username', 'personal_api', 'merchant_api', 'international_api', 'redirect_links']) values[key] = parseMaybe(form.get(key));
     const logo = form.get('logo');
     return { values, logo: logo && typeof logo !== 'string' ? logo as File : null };
   }
@@ -399,16 +400,15 @@ function dataUrlOrNull(value: any) { return typeof value === 'string' && !value.
 async function updateBrand(request: Request, env: Env, claims: Claims, brandId: string) {
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
   const identity = await brandIdentity(sql, claims);
-  const current = await sql.unsafe(`select ${BRAND_COLUMNS} from mecopay_heart.brands where id = $1 and user_id = $2 limit 1`, [brandId, identity.userId]);
-  if (!current[0]) throw new Error('BRAND_NOT_FOUND');
   const { values, logo } = await readBrandPayload(request);
-  const oldLogo = current[0].logo_url ? String(current[0].logo_url) : null;
+  const oldLogo = typeof values.logo_ref === 'string' ? values.logo_ref : null;
   const oldKey = oldLogo?.startsWith('r2://') ? oldLogo.slice(5) : null;
+  const expectedPrefix = `brands/${safePart(identity.userId)}/${safePart(brandId)}/`;
+  if (oldKey && !oldKey.startsWith(expectedPrefix)) throw new Error('INVALID_LOGO_REFERENCE');
   const hasNewLogo = Boolean(logo) || (typeof values.logo_url === 'string' && values.logo_url.startsWith('data:'));
   if (hasNewLogo && oldKey) await env.BRAND_MEDIA.delete(oldKey).catch(() => undefined);
   const uploaded = await uploadBrandLogo(env, identity.userId, brandId, values, logo);
-  const preservedLogo = typeof values.logo_url === 'string' && values.logo_url.startsWith('/api/mother-read/brands/') ? oldLogo : null;
-  const nextLogo = uploaded.key ? (uploaded.url || uploaded.ref) : (hasNewLogo ? null : (preservedLogo ?? dataUrlOrNull(values.logo_url) ?? current[0].logo_url));
+  const nextLogo = uploaded.key ? (uploaded.url || uploaded.ref) : (hasNewLogo ? null : (dataUrlOrNull(values.logo_url) || oldLogo));
   let rows;
   try {
     rows = await sql.unsafe(`update mecopay_heart.brands set
@@ -417,14 +417,14 @@ async function updateBrand(request: Request, env: Env, claims: Claims, brandId: 
       telegram_number=$10, telegram_username=$11, personal_api=$12, merchant_api=$13,
       international_api=$14, redirect_links=$15
       where id=$16 and user_id=$17 returning ${BRAND_COLUMNS}`,
-      [String(values.name ?? current[0].name).trim(), values.website_url ?? current[0].website_url,
+      [String(values.name || '').trim(), values.website_url || null,
         nextLogo,
-        values.support_email ?? current[0].support_email, values.support_phone ?? current[0].support_phone,
-        values.whatsapp_number ?? current[0].whatsapp_number, values.whatsapp_username ?? current[0].whatsapp_username,
-        values.support_page_url ?? current[0].support_page_url, values.facebook_page_url ?? current[0].facebook_page_url,
-        values.telegram_number ?? current[0].telegram_number, values.telegram_username ?? current[0].telegram_username,
-        values.personal_api ?? current[0].personal_api, values.merchant_api ?? current[0].merchant_api,
-        values.international_api ?? current[0].international_api, values.redirect_links ?? current[0].redirect_links,
+        values.support_email || null, values.support_phone || null,
+        values.whatsapp_number || null, values.whatsapp_username || null,
+        values.support_page_url || null, values.facebook_page_url || null,
+        values.telegram_number || null, values.telegram_username || null,
+        Boolean(values.personal_api), Boolean(values.merchant_api),
+        Boolean(values.international_api), values.redirect_links || {},
         brandId, identity.userId]);
   } catch (error) {
     if (uploaded.key) await env.BRAND_MEDIA.delete(uploaded.key).catch(() => undefined);

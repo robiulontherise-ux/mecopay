@@ -4,6 +4,7 @@ export type Brand = {
   name: string;
   website_url?: string | null;
   logo_url?: string | null;
+  logo_ref?: string | null;
   api_key?: string | null;
   webhook_secret?: string | null;
   support_email?: string | null;

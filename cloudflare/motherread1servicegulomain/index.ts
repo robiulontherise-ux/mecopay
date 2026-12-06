@@ -145,6 +145,7 @@ function publicBrand(row: any, env: Env) {
     ...row,
     id: String(row.id),
     user_id: row.user_id ? String(row.user_id) : null,
+    logo_ref: storedLogo,
     logo_url: logoKey && base ? `${base}/${logoKey.split('/').map(encodeURIComponent).join('/')}` : (logoKey ? `/api/mother-read/brands/${encodeURIComponent(String(row.id))}/image` : storedLogo)
   };
 }
