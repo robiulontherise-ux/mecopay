@@ -118,6 +118,18 @@ function safeProfile(profile: Profile | null) {
   };
 }
 
+function profileCacheKey(userId: string) {
+  return new Request(`https://mecopay.space/__mother-profile-cache/${encodeURIComponent(userId)}`);
+}
+
+async function refreshProfileCache(userId: string, profile: Profile) {
+  await caches.default.delete(profileCacheKey(userId));
+  const response = new Response(JSON.stringify(safeProfile(profile)), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store', 'x-mecopay-profile-cache': 'worker' }
+  });
+  await caches.default.put(profileCacheKey(userId), response);
+}
+
 async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identity> {
   const { provider, accountId } = parseSubject(claims.sub);
   const rows = await sql`select u.id as user_id, u.email as user_email,
@@ -146,11 +158,13 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
   const phone = normalizePhone(text(form, 'phone'));
   const phoneType = text(form, 'phone_type');
   const nidNumber = text(form, 'nid_number');
+  const profileImageRef = text(form, 'profile_image_ref');
 
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
   const identity = await readIdentityAndProfile(sql, claims);
   if (claims.client_id && String(claims.client_id) !== identity.userId) throw new Error('FORBIDDEN');
   const existing = identity.profile;
+  if (profileImageRef && profileImageRef !== String(existing?.profile_image_key || '')) throw new Error('PROFILE_IMAGE_REFERENCE_MISMATCH');
 
   // A profile the user already submitted has a complete immutable KYC set.
   const kycSubmitted = Boolean(existing && existing.nid_number && existing.nid_front_key && existing.nid_back_key && existing.selfie_key);
@@ -191,6 +205,11 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
   const uploaded: string[] = [];
   let committed = false;
   try {
+    const oldProfileImage = existing?.profile_image_key ? String(existing.profile_image_key) : null;
+    if (files.profile_image && oldProfileImage) {
+      await env.KYC_BUCKET.delete(oldProfileImage);
+    }
+
     for (const field of IMAGE_FIELDS) {
       const file = files[field];
       if (!file) continue;
@@ -247,10 +266,7 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
     const redundant = uploaded.filter(key => !Object.values(storedKeys).includes(key));
     await Promise.all(redundant.map(key => env.KYC_BUCKET.delete(key).catch(error => console.warn('[motherwrite] unused upload cleanup failed', error))));
 
-    const oldProfileImage = existing?.profile_image_key ? String(existing.profile_image_key) : null;
-    if (oldProfileImage && profile.profile_image_key && String(profile.profile_image_key) !== oldProfileImage) {
-      await env.KYC_BUCKET.delete(oldProfileImage).catch(error => console.warn('[motherwrite] old profile image cleanup failed', error));
-    }
+    await refreshProfileCache(identity.userId, profile);
 
     // Only the first successful profile save adds the canonical profile/user ID to JWT.
     const token = claims.client_id ? null : await signJwt({ ...claims, sub: claims.sub, client_id: profile.id }, env);
@@ -472,7 +488,7 @@ export default {
       return json({ error: 'METHOD_NOT_ALLOWED' }, 405, headers);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'MOTHER_WRITE_FAILED';
-      const status = /REQUIRED|INVALID|ALREADY_USED|LOCKED|NOT_FOUND|TOO_LARGE/.test(message) ? 400 : message === 'FORBIDDEN' ? 403 : message === 'TOKEN_EXPIRED' ? 401 : 500;
+      const status = /REQUIRED|INVALID|ALREADY_USED|LOCKED|NOT_FOUND|TOO_LARGE|REFERENCE_MISMATCH/.test(message) ? 400 : message === 'FORBIDDEN' ? 403 : message === 'TOKEN_EXPIRED' ? 401 : 500;
       console.error('[motherwrite]', message);
       return json({ error: message }, status, headers);
     }

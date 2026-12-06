@@ -346,6 +346,7 @@ export default function DashboardShell() {
   const [phoneType, setPhoneType] = useState<'whatsapp' | 'telegram' | 'both'>('whatsapp');
   const [nidNumber, setNidNumber] = useState<string>('');
   const [profileImage, setProfileImage] = useState<string>('');
+  const [profileImageKey, setProfileImageKey] = useState<string>('');
   const profileImageInputRef = useRef<HTMLInputElement>(null);
   const [hasSavedRequiredProfile, setHasSavedRequiredProfile] = useState(false);
   const [nidFrontImage, setNidFrontImage] = useState<string>('');
@@ -443,6 +444,7 @@ export default function DashboardShell() {
     allow_drive: false,
     allow_youtube: false,
     logo_url: '',
+    logo_ref: null as string | null,
     support_email: '',
     support_phone: '',
     whatsapp_number: '',
@@ -610,6 +612,7 @@ export default function DashboardShell() {
       allow_drive: false,
       allow_youtube: false,
       logo_url: '',
+      logo_ref: null,
       support_email: '',
       support_phone: '',
       whatsapp_number: '',
@@ -709,8 +712,8 @@ export default function DashboardShell() {
     } finally {
       setShowBrandModal(false);
       setEditingBrandId(null);
-      setBrandForm({
-        name: '', website_url: '', allow_telegram: false, allow_tally: false, allow_facebook: false, allow_whatsapp: false, allow_drive: false, allow_youtube: false, logo_url: '', support_email: '', support_phone: '', whatsapp_number: '', whatsapp_username: '', support_page_url: '', facebook_page_url: '', telegram_number: '', telegram_username: '', verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false
+        setBrandForm({
+        name: '', website_url: '', allow_telegram: false, allow_tally: false, allow_facebook: false, allow_whatsapp: false, allow_drive: false, allow_youtube: false, logo_url: '', logo_ref: null, support_email: '', support_phone: '', whatsapp_number: '', whatsapp_username: '', support_page_url: '', facebook_page_url: '', telegram_number: '', telegram_username: '', verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false
       });
     }
   };
@@ -831,6 +834,7 @@ export default function DashboardShell() {
             setProfileName(dbProf.name || user.user_metadata?.full_name || '');
             setProfilePhone(dbProf.phone || user.user_metadata?.phone || '');
             setPhoneType((dbProf.phone_type || user.user_metadata?.phone_type || 'whatsapp') as any);
+            setProfileImageKey(dbProf.profile_image_key || '');
             setProfileImage(dbProf.profile_image_key ? motherWriteMedia('profile_image') : user.user_metadata?.avatar_url || '');
             setNidNumber('');
             setNidFrontImage('');
@@ -1289,6 +1293,7 @@ export default function DashboardShell() {
       }
       const result = await motherWriteProfile({
         name: profileName.trim(), phone: profilePhone.trim(), phone_type: phoneType,
+        profile_image_ref: profileImageKey || null,
         nid_number: nidNumber.trim(),
         nid_front: !hasSavedRequiredProfile && nidFrontImage.startsWith('data:') ? await dataUrlToBlob(nidFrontImage) : null,
         nid_back: !hasSavedRequiredProfile && nidBackImage.startsWith('data:') ? await dataUrlToBlob(nidBackImage) : null,
@@ -1299,6 +1304,7 @@ export default function DashboardShell() {
       // preview and never request their media URLs again.
       setNidFrontImage(''); setNidBackImage(''); setFaceImage('');
       setNidNumber(''); setIsNidLocked(true);
+      setProfileImageKey(result.profile?.profile_image_key || '');
       if (profileImage.startsWith('data:') || result.profile?.profile_image_key) setProfileImage(motherWriteMedia('profile_image'));
       setHasSavedRequiredProfile(true);
       const savedStatus = result.profile?.verification_status === 'verified' ? 'verified' : result.profile?.verification_status === 'rejected' ? 'rejected' : 'under_review';

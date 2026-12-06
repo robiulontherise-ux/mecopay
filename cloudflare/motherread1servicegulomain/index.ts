@@ -95,6 +95,17 @@ function safeProfile(profile: Profile) {
   };
 }
 
+function profileCacheKey(userId: string) {
+  return new Request(`https://mecopay.space/__mother-profile-cache/${encodeURIComponent(userId)}`);
+}
+
+async function putProfileCache(userId: string, profile: Profile | null) {
+  if (!profile) return;
+  await caches.default.put(profileCacheKey(userId), new Response(JSON.stringify(safeProfile(profile)), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store', 'x-mecopay-profile-cache': 'worker' }
+  }));
+}
+
 async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identity> {
   // Primary path: the Auth JWT carries client_id (added by MotherWrite on first save).
   // Fallback: a freshly issued login JWT has no client_id yet, so resolve the same
@@ -227,8 +238,22 @@ async function brandImage(request: Request, env: Env, claims: Claims, brandId: s
   return new Response(object.body, { headers });
 }
 async function session(request: Request, env: Env, claims: Claims) {
+  const clientId = clientIdFromClaims(claims);
+  if (clientId) {
+    const cached = await caches.default.match(profileCacheKey(clientId));
+    if (cached) {
+      const headers = new Headers(originHeaders(request, env));
+      headers.set('content-type', 'application/json; charset=utf-8');
+      headers.set('cache-control', 'no-store');
+      headers.set('x-mecopay-profile-cache', 'hit');
+      return new Response(cached.body, { status: 200, headers });
+    }
+  }
   const identity = await getIdentity(env, claims);
-  return json(identity.profile ? safeProfile(identity.profile) : null, 200, originHeaders(request, env));
+  if (identity.profile) await putProfileCache(identity.userId, identity.profile);
+  const headers = new Headers(originHeaders(request, env));
+  headers.set('x-mecopay-profile-cache', 'miss');
+  return json(identity.profile ? safeProfile(identity.profile) : null, 200, headers);
 }
 async function media(request: Request, env: Env, claims: Claims) {
   const kind = new URL(request.url).searchParams.get('kind');

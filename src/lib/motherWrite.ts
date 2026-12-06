@@ -2,6 +2,7 @@ export type MotherWriteProfileInput = {
   name?: string;
   phone?: string;
   phone_type?: 'whatsapp' | 'telegram' | 'both';
+  profile_image_ref?: string | null;
   nid_number?: string;
   nid_front?: Blob | null;
   nid_back?: Blob | null;
@@ -30,7 +31,7 @@ export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
 
 export async function motherWriteProfile(input: MotherWriteProfileInput): Promise<MotherWriteResponse> {
   const form = new FormData();
-  for (const key of ['name', 'phone', 'phone_type', 'nid_number'] as const) {
+  for (const key of ['name', 'phone', 'phone_type', 'profile_image_ref', 'nid_number'] as const) {
     if (Object.prototype.hasOwnProperty.call(input, key) && input[key] !== undefined) {
       const value = input[key] || '';
       form.set(key, key === 'phone' ? value.replace(/[\s().-]/g, '') : value);
