@@ -135,7 +135,7 @@ const BRAND_COLUMNS = `id, user_id, name, website_url, logo_url,
   support_email, support_phone, whatsapp_number, whatsapp_username,
   support_page_url, facebook_page_url, telegram_number, telegram_username,
   personal_api, merchant_api, international_api, redirect_links,
-  created_at, updated_at`;
+  created_at`;
 
 function publicBrand(row: any, env: Env) {
   const storedLogo = row.logo_url ? String(row.logo_url) : null;
@@ -151,6 +151,18 @@ function publicBrand(row: any, env: Env) {
 
 function brandCacheKey(userId: string) {
   return new Request(`https://mecopay.space/__mother-brand-cache/${encodeURIComponent(userId)}`);
+}
+
+async function brandIdentity(sql: Sql, claims: Claims) {
+  const clientId = clientIdFromClaims(claims);
+  if (clientId) return { userId: clientId };
+  const { provider, accountId } = identityFromSubject(claims.sub);
+  const rows = await sql`select u.id as user_id
+    from mecopay_auth.account a
+    join mecopay_auth."user" u on u.id = a."userId"
+    where a."providerId" = ${provider} and a."accountId" = ${accountId} limit 1`;
+  if (!rows[0]?.user_id) throw new Error('IDENTITY_MAPPING_NOT_FOUND');
+  return { userId: String(rows[0].user_id) };
 }
 
 async function queryBrands(sql: Sql, userId: string, env: Env) {
@@ -173,8 +185,8 @@ export async function refreshBrandCache(userId: string, env: Env) {
 }
 
 async function brands(request: Request, env: Env, claims: Claims) {
-  const identity = await getIdentity(env, claims);
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
+  const identity = await brandIdentity(sql, claims);
   const cached = await caches.default.match(brandCacheKey(identity.userId));
   if (cached) {
     const headers = new Headers(originHeaders(request, env));
@@ -191,16 +203,16 @@ async function brands(request: Request, env: Env, claims: Claims) {
 }
 
 async function brandCredentials(request: Request, env: Env, claims: Claims, brandId: string) {
-  const identity = await getIdentity(env, claims);
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
+  const identity = await brandIdentity(sql, claims);
   const rows = await sql.unsafe(`select id, api_key, webhook_secret from mecopay_heart.brands where id = $1 and user_id = $2 limit 1`, [brandId, identity.userId]);
   if (!rows[0]) return json({ error: 'BRAND_NOT_FOUND' }, 404, originHeaders(request, env));
   return json({ brand: { id: String(rows[0].id), api_key: rows[0].api_key || null, webhook_secret: rows[0].webhook_secret || null } }, 200, originHeaders(request, env));
 }
 
 async function brandImage(request: Request, env: Env, claims: Claims, brandId: string) {
-  const identity = await getIdentity(env, claims);
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
+  const identity = await brandIdentity(sql, claims);
   const rows = await sql.unsafe(`select logo_url from mecopay_heart.brands where id = $1 and user_id = $2 limit 1`, [brandId, identity.userId]);
   const storedLogo = rows[0]?.logo_url ? String(rows[0].logo_url) : '';
   const key = storedLogo.startsWith('r2://') ? storedLogo.slice(5) : '';

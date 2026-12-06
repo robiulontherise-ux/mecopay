@@ -4,7 +4,6 @@ export type Brand = {
   name: string;
   website_url?: string | null;
   logo_url?: string | null;
-  logo_key?: string | null;
   api_key?: string | null;
   webhook_secret?: string | null;
   support_email?: string | null;
@@ -19,12 +18,10 @@ export type Brand = {
   merchant_api?: boolean | null;
   international_api?: boolean | null;
   redirect_links?: Record<string, unknown> | null;
-  settings?: Record<string, unknown> | null;
   created_at?: string | null;
-  updated_at?: string | null;
 };
 
-export type BrandInput = Omit<Brand, 'id' | 'user_id' | 'api_key' | 'webhook_secret' | 'logo_key' | 'created_at' | 'updated_at'> & {
+export type BrandInput = Omit<Brand, 'id' | 'user_id' | 'api_key' | 'webhook_secret' | 'created_at'> & {
   logo_file?: Blob | null;
 };
 
