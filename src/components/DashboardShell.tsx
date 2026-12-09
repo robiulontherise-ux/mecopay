@@ -1307,6 +1307,11 @@ export default function DashboardShell() {
       setProfileImageKey(result.profile?.profile_image_key || '');
       if (profileImage.startsWith('data:') || result.profile?.profile_image_key) setProfileImage(motherWriteMedia('profile_image'));
       setHasSavedRequiredProfile(true);
+      try {
+        if (user?.id) window.localStorage.setItem(`mother-mfa-profile-saved-at:${user.id}`, String(Date.now()));
+      } catch {
+        // The Two-Step section also has an in-memory fallback for restricted storage contexts.
+      }
       const savedStatus = result.profile?.verification_status === 'verified' ? 'verified' : result.profile?.verification_status === 'rejected' ? 'rejected' : 'under_review';
       setVerificationStatus(savedStatus);
       setIsIdentityLocked(savedStatus === 'verified');
@@ -1950,7 +1955,7 @@ export default function DashboardShell() {
                 </button>
               </div>
 
-              <MfaSettings />
+              <MfaSettings hasSavedRequiredProfile={hasSavedRequiredProfile} userId={user?.id} />
             </div>
           </div>
           {verificationStatus === 'verified' && user?.id && (

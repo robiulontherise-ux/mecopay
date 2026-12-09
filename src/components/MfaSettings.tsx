@@ -1,196 +1,138 @@
-import React, { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
-import { ShieldCheck, ShieldAlert, Key, X, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { KeyRound, LockKeyhole, ShieldAlert, ShieldCheck, TimerReset } from 'lucide-react';
 
-export default function MfaSettings() {
+type MfaSettingsProps = {
+  hasSavedRequiredProfile: boolean;
+  userId?: string | null;
+};
+
+const COOLDOWN_MS = 60_000;
+const SAVED_AT_PREFIX = 'mother-mfa-profile-saved-at:';
+
+function readSavedAt(userId?: string | null): number | null {
+  if (!userId || typeof window === 'undefined') return null;
+  try {
+    const value = Number(window.localStorage.getItem(`${SAVED_AT_PREFIX}${userId}`));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedAt(userId: string | null | undefined, value: number) {
+  if (!userId || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`${SAVED_AT_PREFIX}${userId}`, String(value));
+  } catch {
+    // Local storage can be unavailable in private/restricted browser contexts.
+  }
+}
+
+export default function MfaSettings({ hasSavedRequiredProfile, userId }: MfaSettingsProps) {
+  const [profileSavedAt, setProfileSavedAt] = useState<number | null>(() => readSavedAt(userId));
+  const [now, setNow] = useState(() => Date.now());
   const [is2FAEnabled, setIs2FAEnabled] = useState(false);
-  const [factorId, setFactorId] = useState<string | null>(null);
-  const [qrCode, setQrCode] = useState<string | null>(null);
-  const [secret, setSecret] = useState<string | null>(null);
-  const [verifyCode, setVerifyCode] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [showSetup, setShowSetup] = useState(false);
 
   useEffect(() => {
-    checkMfaStatus();
-  }, []);
+    setProfileSavedAt(readSavedAt(userId));
+  }, [userId]);
 
-  const checkMfaStatus = async () => {
-    try {
-      const { data, error } = await supabase.auth.mfa.listFactors();
-      if (error) throw error;
-      
-      const totpFactor = data.totp.find(f => f.status === 'verified');
-      if (totpFactor) {
-        setIs2FAEnabled(true);
-        setFactorId(totpFactor.id);
-      } else {
-        setIs2FAEnabled(false);
-        setFactorId(null);
-      }
-    } catch (err: any) {
-      console.error("Error checking MFA status:", err);
+  useEffect(() => {
+    if (!hasSavedRequiredProfile) return;
+
+    // A profile that was already saved before this UI existed gets one initial
+    // cooldown; a new successful save is timestamped by the save handler below.
+    if (!profileSavedAt) {
+      const timestamp = Date.now();
+      writeSavedAt(userId, timestamp);
+      setProfileSavedAt(timestamp);
+      setNow(timestamp);
     }
-  };
+  }, [hasSavedRequiredProfile, profileSavedAt, userId]);
 
-  const handleEnable2FA = async () => {
-    setError(null);
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp' });
-      if (error) throw error;
+  useEffect(() => {
+    if (!profileSavedAt || !hasSavedRequiredProfile) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [hasSavedRequiredProfile, profileSavedAt]);
 
-      setFactorId(data.id);
-      setQrCode(data.totp.qr_code);
-      setSecret(data.totp.secret);
-      setShowSetup(true);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const secondsRemaining = useMemo(() => {
+    if (!hasSavedRequiredProfile || !profileSavedAt) return 60;
+    return Math.max(0, Math.ceil((profileSavedAt + COOLDOWN_MS - now) / 1000));
+  }, [hasSavedRequiredProfile, now, profileSavedAt]);
 
-  const handleVerify2FA = async () => {
-    if (!factorId) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const challenge = await supabase.auth.mfa.challenge({ factorId });
-      if (challenge.error) throw challenge.error;
+  const canEnable = hasSavedRequiredProfile && secondsRemaining === 0;
 
-      const verify = await supabase.auth.mfa.verify({
-        factorId,
-        challengeId: challenge.data.id,
-        code: verifyCode
-      });
-      if (verify.error) throw verify.error;
-
-      setIs2FAEnabled(true);
-      setShowSetup(false);
-      setVerifyCode('');
-      setQrCode(null);
-      setSecret(null);
-    } catch (err: any) {
-      setError(err.message || 'Verification failed. Please check the code and try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDisable2FA = async () => {
-    if (!factorId) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const { error } = await supabase.auth.mfa.unenroll({ factorId });
-      if (error) throw error;
-      
-      setIs2FAEnabled(false);
-      setFactorId(null);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+  const handleEnable = () => {
+    if (!canEnable) return;
+    setError('Mother passkey setup will be connected when the deferred Auth Worker MFA routes are added.');
   };
 
   return (
     <div className="pt-6 border-t border-slate-800/50 mt-4">
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex justify-between items-start gap-4 mb-4">
         <div>
-          <h3 className="text-white font-medium">2-Step Verification (TOTP)</h3>
-          {!is2FAEnabled ? (
-            <p className="text-xs text-slate-400 mt-1">Add an extra layer of security using Google Authenticator.</p>
-          ) : (
-            <div className="mt-1">
-              <p className="text-sm text-emerald-400 font-bold mb-1">✓ 2-Step Verification is Active</p>
-              <p className="text-xs text-slate-400">Your account is highly secure. To turn off 2-Step Verification, click the disable button below.</p>
-            </div>
-          )}
+          <h3 className="text-white font-medium flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            Two-Step Verification
+          </h3>
+          <p className="text-xs text-slate-400 mt-1">
+            Secure your Mother Dashboard with a device passkey. Your biometric data never leaves your device.
+          </p>
         </div>
+        {is2FAEnabled && <span className="text-xs text-emerald-400 font-semibold">Active</span>}
       </div>
-      
-      {error && (
-        <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg flex items-start gap-2">
-          <ShieldAlert className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />
-          <p className="text-xs text-red-400">{error}</p>
-        </div>
-      )}
 
-      {showSetup ? (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 sm:p-6 mb-4">
-          <div className="flex justify-between items-center mb-4">
-            <h4 className="text-white font-medium flex items-center gap-2">
-              <Key className="w-4 h-4 text-emerald-500" /> Setup Authenticator
-            </h4>
-            <button onClick={() => setShowSetup(false)} className="text-slate-500 hover:text-white">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          
-          <div className="space-y-4">
-            <p className="text-sm text-slate-300">
-              1. Scan this QR code with Google Authenticator, OR copy the manual setup key.
+      {!hasSavedRequiredProfile ? (
+        <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4 flex items-start gap-3">
+          <LockKeyhole className="w-5 h-5 text-slate-500 mt-0.5 shrink-0" />
+          <div>
+            <p className="text-sm text-slate-300 font-medium">Two-Step Verification is locked</p>
+            <p className="text-xs text-slate-500 mt-1">
+              Save your required Profile information first. This security service will unlock like the other services after a successful save.
             </p>
-            
-            {qrCode && (
-              <div className="flex flex-col items-center gap-4">
-                <div className="bg-white p-4 rounded-lg inline-block mx-auto">
-                  <div dangerouslySetInnerHTML={{ __html: qrCode }} className="w-full flex justify-center [&>svg]:max-w-full [&>svg]:h-auto" />
-                </div>
-                <div className="text-center w-full">
-                  <p className="text-xs text-slate-500 mb-2">Or enter this setup key manually:</p>
-                  <div className="flex items-center gap-2 bg-slate-950 p-2 rounded border border-slate-800 justify-center">
-                    <code className="text-sm font-mono text-emerald-400">{secret}</code>
-                    <button 
-                      onClick={() => navigator.clipboard.writeText(secret || '')}
-                      className="text-slate-500 hover:text-white transition-colors"
-                      title="Copy Key"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-            
-            <p className="text-sm text-slate-300 mt-4">
-              2. Enter the 6-digit code generated by the app:
-            </p>
-            
-            <div className="flex gap-2">
-              <input 
-                type="text" 
-                placeholder="000000" 
-                value={verifyCode}
-                onChange={(e) => setVerifyCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-4 py-2 text-white font-mono tracking-widest focus:outline-none focus:border-emerald-500"
-              />
-              <button 
-                onClick={handleVerify2FA}
-                disabled={loading || verifyCode.length < 6}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-bold transition-colors disabled:opacity-50"
-              >
-                {loading ? 'Verifying...' : 'Verify'}
-              </button>
-            </div>
           </div>
         </div>
       ) : (
-        <button 
-          onClick={is2FAEnabled ? handleDisable2FA : handleEnable2FA}
-          disabled={loading}
-          className={`w-full flex items-center justify-center gap-2 border px-4 py-3 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 ${is2FAEnabled ? 'bg-red-500/10 hover:bg-red-500/20 text-red-400 border-red-500/20' : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'}`}
-        >
-          {is2FAEnabled ? (
-            <ShieldCheck className="w-5 h-5 text-red-400" />
-          ) : (
-            <ShieldCheck className="w-5 h-5 text-emerald-400" />
+        <>
+          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4 mb-4">
+            <div className="flex items-start gap-3">
+              {canEnable ? (
+                <KeyRound className="w-5 h-5 text-emerald-400 mt-0.5 shrink-0" />
+              ) : (
+                <TimerReset className="w-5 h-5 text-amber-400 mt-0.5 shrink-0" />
+              )}
+              <div>
+                <p className="text-sm text-slate-300 font-medium">
+                  {canEnable ? 'Two-Step Verification is ready to enable' : 'Two-Step Verification is unlocked'}
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  {canEnable
+                    ? 'You can now explicitly enable Mother-only passkey verification.'
+                    : `For security, enable will be available after a minimum 60-second waiting period. ${secondsRemaining}s remaining.`}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {error && (
+            <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
+              <p className="text-xs text-amber-300">{error}</p>
+            </div>
           )}
-          {loading ? 'Processing...' : (is2FAEnabled ? 'Disable 2-Step Verify' : 'Enable 2-Step Verify')}
-        </button>
+
+          <button
+            type="button"
+            onClick={handleEnable}
+            disabled={!canEnable || is2FAEnabled}
+            className="w-full flex items-center justify-center gap-2 border px-4 py-3 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 bg-slate-800 hover:bg-slate-700 text-white border-slate-700"
+          >
+            <KeyRound className="w-5 h-5 text-emerald-400" />
+            {is2FAEnabled ? 'Two-Step Verification Enabled' : canEnable ? 'Enable Two-Step Verification' : `Enable in ${secondsRemaining}s`}
+          </button>
+        </>
       )}
     </div>
   );
