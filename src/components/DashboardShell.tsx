@@ -87,6 +87,7 @@ export default function DashboardShell() {
     };
   }, []);
   const [activeSubMenu, setActiveSubMenu] = useState<string>('Profile');
+  const [profileMfaReadRequested, setProfileMfaReadRequested] = useState(false);
 
   useEffect(() => {
     setActiveBrandDropdown(null);
@@ -1955,7 +1956,7 @@ export default function DashboardShell() {
                 </button>
               </div>
 
-              <MfaSettings hasSavedRequiredProfile={hasSavedRequiredProfile} userId={user?.id} />
+              <MfaSettings hasSavedRequiredProfile={hasSavedRequiredProfile} userId={user?.id} readStatus={profileMfaReadRequested} />
             </div>
           </div>
           {verificationStatus === 'verified' && user?.id && (
@@ -3971,6 +3972,7 @@ export default function DashboardShell() {
                       return;
                     }
                     setActiveSubMenu(item);
+                    setProfileMfaReadRequested(item === 'Profile');
                     setIsMobileMenuOpen(false);
                   }}
                   className={`w-full text-left px-4 py-3 rounded-lg text-sm font-medium transition-colors flex items-center justify-between ${
