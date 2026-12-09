@@ -1,139 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { KeyRound, LockKeyhole, ShieldAlert, ShieldCheck, TimerReset } from 'lucide-react';
-
-type MfaSettingsProps = {
-  hasSavedRequiredProfile: boolean;
-  userId?: string | null;
-};
-
-const COOLDOWN_MS = 60_000;
-const SAVED_AT_PREFIX = 'mother-mfa-profile-saved-at:';
-
-function readSavedAt(userId?: string | null): number | null {
-  if (!userId || typeof window === 'undefined') return null;
-  try {
-    const value = Number(window.localStorage.getItem(`${SAVED_AT_PREFIX}${userId}`));
-    return Number.isFinite(value) && value > 0 ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeSavedAt(userId: string | null | undefined, value: number) {
-  if (!userId || typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(`${SAVED_AT_PREFIX}${userId}`, String(value));
-  } catch {
-    // Local storage can be unavailable in private/restricted browser contexts.
-  }
-}
-
-export default function MfaSettings({ hasSavedRequiredProfile, userId }: MfaSettingsProps) {
-  const [profileSavedAt, setProfileSavedAt] = useState<number | null>(() => readSavedAt(userId));
-  const [now, setNow] = useState(() => Date.now());
-  const [is2FAEnabled, setIs2FAEnabled] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setProfileSavedAt(readSavedAt(userId));
-  }, [userId]);
-
-  useEffect(() => {
-    if (!hasSavedRequiredProfile) return;
-
-    // A profile that was already saved before this UI existed gets one initial
-    // cooldown; a new successful save is timestamped by the save handler below.
-    if (!profileSavedAt) {
-      const timestamp = Date.now();
-      writeSavedAt(userId, timestamp);
-      setProfileSavedAt(timestamp);
-      setNow(timestamp);
-    }
-  }, [hasSavedRequiredProfile, profileSavedAt, userId]);
-
-  useEffect(() => {
-    if (!profileSavedAt || !hasSavedRequiredProfile) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(timer);
-  }, [hasSavedRequiredProfile, profileSavedAt]);
-
-  const secondsRemaining = useMemo(() => {
-    if (!hasSavedRequiredProfile || !profileSavedAt) return 60;
-    return Math.max(0, Math.ceil((profileSavedAt + COOLDOWN_MS - now) / 1000));
-  }, [hasSavedRequiredProfile, now, profileSavedAt]);
-
-  const canEnable = hasSavedRequiredProfile && secondsRemaining === 0;
-
-  const handleEnable = () => {
-    if (!canEnable) return;
-    setError('Mother passkey setup will be connected when the deferred Auth Worker MFA routes are added.');
-  };
-
-  return (
-    <div className="pt-6 border-t border-slate-800/50 mt-4">
-      <div className="flex justify-between items-start gap-4 mb-4">
-        <div>
-          <h3 className="text-white font-medium flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            Two-Step Verification
-          </h3>
-          <p className="text-xs text-slate-400 mt-1">
-            Secure your Mother Dashboard with a device passkey. Your biometric data never leaves your device.
-          </p>
-        </div>
-        {is2FAEnabled && <span className="text-xs text-emerald-400 font-semibold">Active</span>}
-      </div>
-
-      {!hasSavedRequiredProfile ? (
-        <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4 flex items-start gap-3">
-          <LockKeyhole className="w-5 h-5 text-slate-500 mt-0.5 shrink-0" />
-          <div>
-            <p className="text-sm text-slate-300 font-medium">Two-Step Verification is locked</p>
-            <p className="text-xs text-slate-500 mt-1">
-              Save your required Profile information first. This security service will unlock like the other services after a successful save.
-            </p>
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4 mb-4">
-            <div className="flex items-start gap-3">
-              {canEnable ? (
-                <KeyRound className="w-5 h-5 text-emerald-400 mt-0.5 shrink-0" />
-              ) : (
-                <TimerReset className="w-5 h-5 text-amber-400 mt-0.5 shrink-0" />
-              )}
-              <div>
-                <p className="text-sm text-slate-300 font-medium">
-                  {canEnable ? 'Two-Step Verification is ready to enable' : 'Two-Step Verification is unlocked'}
-                </p>
-                <p className="text-xs text-slate-500 mt-1">
-                  {canEnable
-                    ? 'You can now explicitly enable Mother-only passkey verification.'
-                    : `For security, enable will be available after a minimum 60-second waiting period. ${secondsRemaining}s remaining.`}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {error && (
-            <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg flex items-start gap-2">
-              <ShieldAlert className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
-              <p className="text-xs text-amber-300">{error}</p>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={handleEnable}
-            disabled={!canEnable || is2FAEnabled}
-            className="w-full flex items-center justify-center gap-2 border px-4 py-3 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 bg-slate-800 hover:bg-slate-700 text-white border-slate-700"
-          >
-            <KeyRound className="w-5 h-5 text-emerald-400" />
-            {is2FAEnabled ? 'Two-Step Verification Enabled' : canEnable ? 'Enable Two-Step Verification' : `Enable in ${secondsRemaining}s`}
-          </button>
-        </>
-      )}
-    </div>
-  );
-}
+import React,{useEffect,useMemo,useState} from 'react';
+import {KeyRound,LockKeyhole,ShieldAlert,ShieldCheck,TimerReset,UserPlus,UserRoundX} from 'lucide-react';
+type Props={hasSavedRequiredProfile:boolean;userId?:string|null}; type Cred={id:string;role:'client'|'nominee';revoked?:boolean}; type Status={enabled:boolean;mfa_enabled:boolean;client:Cred|null;nominee:Cred|null};
+const MS=60000, PREFIX='mother-mfa-profile-saved-at:';
+const read=(id?:string|null)=>{if(!id||typeof window==='undefined')return null;try{const n=Number(localStorage.getItem(PREFIX+id));return Number.isFinite(n)&&n>0?n:null}catch{return null}};
+const write=(id:string|undefined|null,n:number)=>{if(!id||typeof window==='undefined')return;try{localStorage.setItem(PREFIX+id,String(n))}catch{}};
+const b64=(s:string)=>{const x=s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4),b=atob(x),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+const enc=(v:ArrayBuffer|ArrayBufferView)=>{const a=v instanceof ArrayBuffer?new Uint8Array(v):new Uint8Array(v.buffer,v.byteOffset,v.byteLength);let s='';for(const x of a)s+=String.fromCharCode(x);return btoa(s).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')};
+async function req<T>(path:string,body?:unknown){const r=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j?.error||`MFA_${r.status}`);return j as T}
+const createOpts=(o:any):PublicKeyCredentialCreationOptions=>({...o,challenge:b64(o.challenge),user:{...o.user,id:b64(o.user.id)},excludeCredentials:(o.excludeCredentials||[]).map((x:any)=>({...x,id:b64(x.id)}))});
+const getOpts=(o:any):PublicKeyCredentialRequestOptions=>({...o,challenge:b64(o.challenge),allowCredentials:(o.allowCredentials||[]).map((x:any)=>({...x,id:b64(x.id)}))});
+function serialize(c:Credential|null){if(!c)throw Error('PASSKEY_CANCELLED');const p=c as PublicKeyCredential,r=p.response as any;const out:any={id:p.id,rawId:enc(p.rawId),type:p.type,response:{clientDataJSON:enc(r.clientDataJSON)}};if(r.attestationObject)out.response={...out.response,attestationObject:enc(r.attestationObject),transports:r.getTransports?.()||[]};else out.response={...out.response,authenticatorData:enc(r.authenticatorData),signature:enc(r.signature),userHandle:r.userHandle?enc(r.userHandle):null};return out}
+export default function MfaSettings({hasSavedRequiredProfile,userId}:Props){const[saved,setSaved]=useState(()=>read(userId)),[now,setNow]=useState(Date.now()),[status,setStatus]=useState<Status>({enabled:false,mfa_enabled:false,client:null,nominee:null}),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null);
+useEffect(()=>setSaved(read(userId)),[userId]);useEffect(()=>{if(hasSavedRequiredProfile&&!saved){const n=Date.now();write(userId,n);setSaved(n);setNow(n)}},[hasSavedRequiredProfile,saved,userId]);useEffect(()=>{if(!saved||!hasSavedRequiredProfile)return;const t=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(t)},[saved,hasSavedRequiredProfile]);useEffect(()=>{if(hasSavedRequiredProfile)void req<Status>('/api/auth/mother/mfa/status').then(setStatus).catch(()=>{})},[hasSavedRequiredProfile]);
+const left=useMemo(()=>!hasSavedRequiredProfile||!saved?60:Math.max(0,Math.ceil((saved+MS-now)/1000)),[hasSavedRequiredProfile,saved,now]),can=hasSavedRequiredProfile&&left===0&&!status.enabled;const run=async(f:()=>Promise<void>)=>{setBusy(true);setError(null);try{await f()}catch(e){setError(e instanceof Error?e.message.replaceAll('_',' '):'MFA operation failed')}finally{setBusy(false)}};
+const reload=async()=>setStatus(await req<Status>('/api/auth/mother/mfa/status'));
+const enable=()=>run(async()=>{const o=await req<any>('/api/auth/mother/mfa/client/options',{}),c=await navigator.credentials.create({publicKey:createOpts(o)});await req('/api/auth/mother/mfa/client/verify',{credential:serialize(c)});await reload()});
+const nominee=()=>run(async()=>{const o=await req<any>('/api/auth/mother/mfa/nominee/options',{}),c=await navigator.credentials.create({publicKey:createOpts(o)});await req('/api/auth/mother/mfa/nominee/verify',{credential:serialize(c)});await reload()});
+const revoke=()=>run(async()=>{await req('/api/auth/mother/mfa/credential/revoke',{credentialId:status.nominee?.id});await reload()});
+const disable=()=>run(async()=>{const o=await req<any>('/api/auth/mother/mfa/login/options',{}),c=await navigator.credentials.get({publicKey:getOpts(o)});await req('/api/auth/mother/mfa/disable',{credential:serialize(c)});await reload()});
+return <div className="pt-6 border-t border-slate-800/50 mt-4"><div className="flex justify-between items-start gap-4 mb-4"><div><h3 className="text-white font-medium flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-emerald-400"/>Two-Step Verification</h3><p className="text-xs text-slate-400 mt-1">Protect your Mother Dashboard with a device passkey. Biometric data stays on your device.</p></div>{status.enabled&&<span className="text-xs text-emerald-400 font-semibold">Active</span>}</div>{!hasSavedRequiredProfile?<div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4 flex items-start gap-3"><LockKeyhole className="w-5 h-5 text-slate-500 mt-0.5"/><div><p className="text-sm text-slate-300 font-medium">Two-Step Verification is locked</p><p className="text-xs text-slate-500 mt-1">Save the required Profile information first.</p></div></div>:<><div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4 mb-4 flex items-start gap-3">{can?<KeyRound className="w-5 h-5 text-emerald-400"/>:<TimerReset className="w-5 h-5 text-amber-400"/>}<div><p className="text-sm text-slate-300 font-medium">{status.enabled?'Two-Step Verification is active':can?'Two-Step Verification is ready to enable':'Two-Step Verification is unlocked'}</p><p className="text-xs text-slate-500 mt-1">{status.enabled?'An active passkey is required for the next Mother login.':can?'Register the client passkey on this device.':`Enable will be available after the 60-second waiting period. ${left}s remaining.`}</p></div></div>{error&&<div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg flex items-start gap-2"><ShieldAlert className="w-4 h-4 text-amber-400"/><p className="text-xs text-amber-300">{error}</p></div>}{!status.enabled?<button type="button" onClick={enable} disabled={!can||busy} className="w-full flex items-center justify-center gap-2 border px-4 py-3 rounded-lg text-sm disabled:opacity-50 bg-slate-800 hover:bg-slate-700 text-white border-slate-700"><KeyRound className="w-5 h-5 text-emerald-400"/>{busy?'Connecting passkey…':can?'Enable Two-Step Verification':`Enable in ${left}s`}</button>:<div className="space-y-2"><div className="flex gap-2"><button type="button" onClick={nominee} disabled={busy||Boolean(status.nominee&&!status.nominee.revoked)} className="flex-1 flex items-center justify-center gap-2 border px-3 py-2 rounded-lg text-sm disabled:opacity-50 bg-slate-800 hover:bg-slate-700 text-white border-slate-700"><UserPlus className="w-4 h-4"/>{status.nominee&&!status.nominee.revoked?'Nominee Added':'Add Nominee Passkey'}</button>{status.nominee&&!status.nominee.revoked&&<button type="button" onClick={revoke} disabled={busy} className="px-3 py-2 rounded-lg border border-red-900/60 text-red-300"><UserRoundX className="w-4 h-4"/></button>}</div><button type="button" onClick={disable} disabled={busy} className="w-full border border-amber-900/60 text-amber-300 px-3 py-2 rounded-lg text-sm disabled:opacity-50">{busy?'Verifying…':'Disable Two-Step Verification'}</button></div>}</>}</div>}

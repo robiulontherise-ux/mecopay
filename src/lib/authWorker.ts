@@ -20,6 +20,61 @@ const REFRESH_SKEW_MS = 60_000;
 let refreshTimer: number | null = null;
 let refreshInFlight: Promise<AuthWorkerSession | null> | null = null;
 
+function decodeBase64Url(value: string): Uint8Array {
+  const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function encodeBase64Url(value: ArrayBuffer | ArrayBufferView): string {
+  const bytes = value instanceof ArrayBuffer
+    ? new Uint8Array(value)
+    : new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  let binary = '';
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+function serializeWebAuthnCredential(value: Credential | null): Record<string, unknown> {
+  if (!value) throw new Error('PASSKEY_CANCELLED');
+  const credential = value as PublicKeyCredential;
+  const response = credential.response as AuthenticatorAssertionResponse;
+  return {
+    id: credential.id,
+    rawId: encodeBase64Url(credential.rawId),
+    type: credential.type,
+    response: {
+      clientDataJSON: encodeBase64Url(response.clientDataJSON),
+      authenticatorData: encodeBase64Url(response.authenticatorData),
+      signature: encodeBase64Url(response.signature),
+      userHandle: response.userHandle ? encodeBase64Url(response.userHandle) : null,
+    },
+  };
+}
+
+async function completeMotherMfa(preauthToken: string): Promise<boolean> {
+  const optionsResponse = await fetch('/api/auth/mother/mfa/login/options', {
+    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+    headers: { Accept: 'application/json', Authorization: `Bearer ${preauthToken}` }, body: '{}',
+  });
+  const options = await optionsResponse.json().catch(() => ({}));
+  if (!optionsResponse.ok || typeof options.challenge !== 'string') return false;
+  const publicKey: PublicKeyCredentialRequestOptions = {
+    ...options,
+    challenge: decodeBase64Url(options.challenge),
+    allowCredentials: (options.allowCredentials || []).map((item: { id: string }) => ({ ...item, id: decodeBase64Url(item.id) })),
+  };
+  const credential = await navigator.credentials.get({ publicKey });
+  const verifyResponse = await fetch('/api/auth/mother/mfa/login/verify', {
+    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${preauthToken}` },
+    body: JSON.stringify({ credential: serializeWebAuthnCredential(credential) }),
+  });
+  return verifyResponse.ok;
+}
+
 async function fetchMotherSession(): Promise<AuthWorkerSession | null> {
   const response = await fetch('/api/auth/get-session', {
     method: 'GET',
@@ -55,6 +110,18 @@ export async function refreshAuthWorkerSession(options: { retryOnFailure?: boole
       body: '{}',
     });
     if (!response.ok) {
+      const pending = await response.clone().json().catch(() => ({}));
+      if (response.status === 403 && pending?.error === 'MFA_REQUIRED' && typeof pending.preauth_token === 'string') {
+        try {
+          if (await completeMotherMfa(pending.preauth_token)) {
+            const session = await fetchMotherSession();
+            if (session) scheduleMotherRefresh(session);
+            return session;
+          }
+        } catch (error) {
+          console.warn('Mother MFA verification was not completed:', error);
+        }
+      }
       if (options.retryOnFailure && response.status >= 500) {
         throw new Error(`AUTH_REFRESH_${response.status}`);
       }
