@@ -1097,7 +1097,7 @@ export default function DashboardShell() {
 
   const menuData = {
     brand: {
-      title: 'Account',
+      title: 'Your MecoPay',
       items: ['Profile', 'Dashboard', 'Brand', 'Service & Billing', 'Webhook Settings', 'Apps', 'WordPress Plugin', 'Documentation Docs'],
     },
     payments: {
