@@ -47,8 +47,8 @@ function displayLoginIdentifier(email?: string | null): string {
   return telegramMatch ? `telegram-${telegramMatch[1]}` : email;
 }
 
-const phoneCountryOptions = [...PHONE_COUNTRIES].sort((a, b) => a.name.localeCompare(b.name));
-const defaultPhoneCountryIso = 'BD';
+const phoneCountryOptions = [...PHONE_COUNTRIES].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+const defaultPhoneCountryIso = '';
 
 function splitStoredPhone(value?: string | null): { countryIso: string; digits: string } {
   const normalized = value?.trim() || '';
@@ -1304,7 +1304,8 @@ export default function DashboardShell() {
   const handleSaveProfile = async () => {
     setIsSavingProfile(true); setProfileMessage('');
     try {
-      const selectedPhoneCountry = phoneCountryOptions.find((country) => country.iso === phoneCountryIso) || phoneCountryOptions.find((country) => country.iso === defaultPhoneCountryIso)!;
+      const selectedPhoneCountry = phoneCountryOptions.find((country) => country.iso === phoneCountryIso);
+      if (!selectedPhoneCountry) throw new Error(profileUiText('ফোনের দেশের কোড নির্বাচন করুন', 'Select a phone country code'));
       const fullProfilePhone = `${selectedPhoneCountry.dialCode}${profilePhone.replace(/\D/g, '')}`;
       if (!hasSavedRequiredProfile) {
         if (!profileName.trim()) throw new Error(profileUiText('অনুগ্রহ করে আপনার পূর্ণ নাম প্রদান করুন', 'Please provide your full name'));
@@ -1732,6 +1733,7 @@ export default function DashboardShell() {
                       onChange={(e) => setPhoneCountryIso(e.target.value)}
                       className="w-[7.5rem] shrink-0 rounded-lg border border-slate-800 bg-slate-950 px-2 py-3 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
                     >
+                      <option value="">Select</option>
                       {phoneCountryOptions.map((country) => (
                         <option key={country.iso} value={country.iso}>{country.iso} / {country.dialCode}</option>
                       ))}
