@@ -1653,11 +1653,6 @@ export default function DashboardShell() {
                 </div>
               )}
 
-              <div>
-                <label className="block text-sm font-medium text-slate-400 mb-2">Email Address (Read-Only)</label>
-                <input type="text" value={displayedLoginIdentifier} readOnly className="w-full bg-slate-900 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-500 cursor-not-allowed focus:outline-none transition-colors" />
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-400 mb-2">Full Name <span className="text-red-400">*</span></label>
