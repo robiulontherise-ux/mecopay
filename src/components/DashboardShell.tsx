@@ -1165,8 +1165,9 @@ export default function DashboardShell() {
 
       const videoConstraints: MediaTrackConstraints = {
         facingMode: { ideal: facing },
-        width: { ideal: 1280 },
-        height: { ideal: 720 }
+        width: { ideal: target === 'face' ? 720 : 1280 },
+        height: { ideal: target === 'face' ? 1280 : 720 },
+        ...(target === 'face' ? { aspectRatio: { ideal: 3 / 4 } } : {})
       };
       let stream: MediaStream;
       try {
@@ -1217,7 +1218,12 @@ export default function DashboardShell() {
         let stream: MediaStream;
         try {
           stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            video: {
+              facingMode: { ideal: nextFacing },
+              width: { ideal: cameraTarget === 'face' ? 720 : 1280 },
+              height: { ideal: cameraTarget === 'face' ? 1280 : 720 },
+              ...(cameraTarget === 'face' ? { aspectRatio: { ideal: 3 / 4 } } : {})
+            },
             audio: false
           });
         } catch {
@@ -1240,23 +1246,43 @@ export default function DashboardShell() {
       return;
     }
     const canvas = document.createElement('canvas');
+    const isFaceCapture = cameraTarget === 'face';
+    const sourceWidth = video.videoWidth;
+    const sourceHeight = video.videoHeight;
+    let sourceX = 0;
+    let sourceY = 0;
+    let sourceCropWidth = sourceWidth;
+    let sourceCropHeight = sourceHeight;
     let width = video.videoWidth || 1280;
     let height = video.videoHeight || 720;
-    const maxDim = 1200;
-    if (width > maxDim || height > maxDim) {
-      if (width > height) {
-        height = Math.round((height * maxDim) / width);
-        width = maxDim;
+    if (isFaceCapture) {
+      const portraitAspect = 3 / 4;
+      if (sourceWidth / sourceHeight > portraitAspect) {
+        sourceCropWidth = Math.round(sourceHeight * portraitAspect);
+        sourceX = Math.round((sourceWidth - sourceCropWidth) / 2);
       } else {
-        width = Math.round((width * maxDim) / height);
-        height = maxDim;
+        sourceCropHeight = Math.round(sourceWidth / portraitAspect);
+        sourceY = Math.round((sourceHeight - sourceCropHeight) / 2);
+      }
+      width = 900;
+      height = 1200;
+    } else {
+      const maxDim = 1200;
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
       }
     }
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.drawImage(video, 0, 0, width, height);
+    ctx.drawImage(video, sourceX, sourceY, sourceCropWidth, sourceCropHeight, 0, 0, width, height);
 
     // Compress to WebP (~150-250 KB)
     const dataUrl = canvas.toDataURL('image/webp', 0.82);
@@ -4505,7 +4531,7 @@ export default function DashboardShell() {
               </button>
             </div>
 
-            <div className="relative aspect-[4/3] bg-black flex items-center justify-center overflow-hidden">
+            <div className={`relative ${cameraTarget === 'face' ? 'aspect-[3/4] w-full max-w-sm mx-auto' : 'aspect-[4/3]'} bg-black flex items-center justify-center overflow-hidden`}>
               {cameraLoading && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/70 z-10 text-emerald-400 gap-2 text-sm font-medium">
                   <RefreshCw className="w-5 h-5 animate-spin" /> ক্যামেরা প্রস্তুত হচ্ছে...
