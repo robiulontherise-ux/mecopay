@@ -361,6 +361,10 @@ export default function DashboardShell() {
   const [profileName, setProfileName] = useState<string>('');
   const [profilePhone, setProfilePhone] = useState<string>('');
   const [phoneCountryIso, setPhoneCountryIso] = useState<string>(defaultPhoneCountryIso);
+  const selectedPhoneCountry = phoneCountryOptions.find((country) => country.iso === phoneCountryIso);
+  const maxProfilePhoneDigits = selectedPhoneCountry
+    ? Math.max(0, 15 - selectedPhoneCountry.dialCode.replace(/\D/g, '').length)
+    : 15;
   const [phoneType, setPhoneType] = useState<'whatsapp' | 'telegram' | 'both'>('whatsapp');
   const [nidNumber, setNidNumber] = useState<string>('');
   const [profileImage, setProfileImage] = useState<string>('');
@@ -1730,7 +1734,15 @@ export default function DashboardShell() {
                     <select
                       aria-label="Phone country code"
                       value={phoneCountryIso}
-                      onChange={(e) => setPhoneCountryIso(e.target.value)}
+                      onChange={(e) => {
+                        const nextIso = e.target.value;
+                        const nextCountry = phoneCountryOptions.find((country) => country.iso === nextIso);
+                        const nextMaxDigits = nextCountry
+                          ? Math.max(0, 15 - nextCountry.dialCode.replace(/\D/g, '').length)
+                          : 15;
+                        setPhoneCountryIso(nextIso);
+                        setProfilePhone((current) => current.slice(0, nextMaxDigits));
+                      }}
                       className="w-[7.5rem] shrink-0 rounded-lg border border-slate-800 bg-slate-950 px-2 py-3 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
                     >
                       <option value="">Select</option>
@@ -1741,9 +1753,10 @@ export default function DashboardShell() {
                     <input
                       type="tel"
                       inputMode="numeric"
+                      maxLength={maxProfilePhoneDigits}
                       placeholder="Number digits"
                       value={profilePhone}
-                      onChange={(e) => setProfilePhone(e.target.value.replace(/\D/g, ''))}
+                      onChange={(e) => setProfilePhone(e.target.value.replace(/\D/g, '').slice(0, maxProfilePhoneDigits))}
                       className="min-w-0 flex-1 bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors font-mono"
                     />
                   </div>
