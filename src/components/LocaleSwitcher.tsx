@@ -5,9 +5,10 @@ type LocaleSwitcherProps = {
   className?: string;
   variant?: 'light' | 'dark';
   compact?: boolean;
+  showCountrySummary?: boolean;
 };
 
-export default function LocaleSwitcher({ className = '', variant = 'light', compact = false }: LocaleSwitcherProps) {
+export default function LocaleSwitcher({ className = '', variant = 'light', compact = false, showCountrySummary = true }: LocaleSwitcherProps) {
   const { country, language, countries, isDetecting, countryData, languageOptions, setCountry, setLanguage } = useLocale();
   const isDark = variant === 'dark';
   const isBengali = language === 'bn';
@@ -23,11 +24,11 @@ export default function LocaleSwitcher({ className = '', variant = 'light', comp
 
   return (
     <div className={`flex ${layoutClass} items-center ${compact ? 'gap-0.5 sm:gap-2' : 'gap-2'} ${className}`}>
-      <span className={`${compact ? 'max-w-[28vw] shrink-0 truncate text-[11px] sm:max-w-none sm:text-xs' : ''} text-xs font-semibold ${textClass}`}>
-        {isDetecting
-          ? (isBengali ? 'অবস্থান শনাক্ত হচ্ছে…' : 'Detecting location…')
-          : `${countryLabel}: ${countryData?.name || (isBengali ? 'দেশ নির্বাচন' : 'Select country')}`}
-      </span>
+      {showCountrySummary && <span className={`${compact ? 'max-w-[28vw] shrink-0 truncate text-[11px] sm:max-w-none sm:text-xs' : ''} text-xs font-semibold ${textClass}`}>
+          {isDetecting
+            ? (isBengali ? 'অবস্থান শনাক্ত হচ্ছে…' : 'Detecting location…')
+            : `${countryLabel}: ${countryData?.name || (isBengali ? 'দেশ নির্বাচন' : 'Select country')}`}
+        </span>}
       <select aria-label={countryLabel} value={country} onChange={(event) => setCountry(event.target.value)} className={compact ? compactCountryClass : selectClass}>
         <option value="">{isBengali ? 'দেশ নির্বাচন' : 'Select country'}</option>
         {countries.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
