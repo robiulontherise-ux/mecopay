@@ -1753,11 +1753,12 @@ export default function DashboardShell() {
                     <input
                       type="tel"
                       inputMode="numeric"
+                      disabled={!phoneCountryIso}
                       maxLength={maxProfilePhoneDigits}
                       placeholder="Number digits"
                       value={profilePhone}
                       onChange={(e) => setProfilePhone(e.target.value.replace(/\D/g, '').slice(0, maxProfilePhoneDigits))}
-                      className="min-w-0 flex-1 bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors font-mono"
+                      className="min-w-0 flex-1 bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors font-mono disabled:cursor-not-allowed disabled:opacity-60"
                     />
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
