@@ -1543,7 +1543,6 @@ export default function DashboardShell() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
               <h2 className="text-2xl font-bold text-white tracking-tight">Profile & Identity Verification</h2>
-              <p className="text-xs text-slate-400 mt-1">{profileCopy.subtitle}</p>
             </div>
             <div>
               {verificationStatus === 'verified' ? (
