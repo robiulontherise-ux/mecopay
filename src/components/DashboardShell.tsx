@@ -39,11 +39,27 @@ import { getProfileCopy } from '../lib/profileLocalization';
 import { motherWriteMedia, motherWriteProfile, dataUrlToBlob } from '../lib/motherWrite';
 import { readBrands, createBrand, updateBrand, deleteBrand } from '../lib/brands';
 import { ASIA_COUNTRIES, AFRICA_COUNTRIES } from '../lib/countries';
+import { PHONE_COUNTRIES } from '../lib/phoneCountries';
 
 function displayLoginIdentifier(email?: string | null): string {
   if (!email) return '';
   const telegramMatch = email.match(/^telegram[-+](\d+)@users(?:\.mecopay)?\.invalid$/i);
   return telegramMatch ? `telegram-${telegramMatch[1]}` : email;
+}
+
+const phoneCountryOptions = [...PHONE_COUNTRIES].sort((a, b) => a.name.localeCompare(b.name));
+const defaultPhoneCountryIso = 'BD';
+
+function splitStoredPhone(value?: string | null): { countryIso: string; digits: string } {
+  const normalized = value?.trim() || '';
+  if (!normalized.startsWith('+')) return { countryIso: defaultPhoneCountryIso, digits: normalized.replace(/\D/g, '') };
+  const match = [...phoneCountryOptions]
+    .sort((a, b) => b.dialCode.length - a.dialCode.length)
+    .find((country) => normalized.startsWith(country.dialCode));
+  return {
+    countryIso: match?.iso || defaultPhoneCountryIso,
+    digits: normalized.slice(match?.dialCode.length || 0).replace(/\D/g, '')
+  };
 }
 
 export default function DashboardShell() {
@@ -344,6 +360,7 @@ export default function DashboardShell() {
   // Profile States
   const [profileName, setProfileName] = useState<string>('');
   const [profilePhone, setProfilePhone] = useState<string>('');
+  const [phoneCountryIso, setPhoneCountryIso] = useState<string>(defaultPhoneCountryIso);
   const [phoneType, setPhoneType] = useState<'whatsapp' | 'telegram' | 'both'>('whatsapp');
   const [nidNumber, setNidNumber] = useState<string>('');
   const [profileImage, setProfileImage] = useState<string>('');
@@ -833,7 +850,9 @@ export default function DashboardShell() {
               : 'unverified';
             const submitted = vStatus !== 'unverified';
             setProfileName(dbProf.name || user.user_metadata?.full_name || '');
-            setProfilePhone(dbProf.phone || user.user_metadata?.phone || '');
+            const storedPhone = splitStoredPhone(dbProf.phone || user.user_metadata?.phone || '');
+            setPhoneCountryIso(storedPhone.countryIso);
+            setProfilePhone(storedPhone.digits);
             setPhoneType((dbProf.phone_type || user.user_metadata?.phone_type || 'whatsapp') as any);
             setProfileImageKey(dbProf.profile_image_key || '');
             setProfileImage(dbProf.profile_image_key ? motherWriteMedia('profile_image') : user.user_metadata?.avatar_url || '');
@@ -853,7 +872,9 @@ export default function DashboardShell() {
         if (isMounted) {
           setIsFreelancer(false); setIsInfluencer(false);
           setProfileName(user.user_metadata?.full_name || '');
-          setProfilePhone(user.user_metadata?.phone || '');
+          const storedPhone = splitStoredPhone(user.user_metadata?.phone || '');
+          setPhoneCountryIso(storedPhone.countryIso);
+          setProfilePhone(storedPhone.digits);
           setProfileImage(user.user_metadata?.avatar_url || '');
           setHasSavedRequiredProfile(false);
           setNidNumber('');
@@ -1283,9 +1304,11 @@ export default function DashboardShell() {
   const handleSaveProfile = async () => {
     setIsSavingProfile(true); setProfileMessage('');
     try {
+      const selectedPhoneCountry = phoneCountryOptions.find((country) => country.iso === phoneCountryIso) || phoneCountryOptions.find((country) => country.iso === defaultPhoneCountryIso)!;
+      const fullProfilePhone = `${selectedPhoneCountry.dialCode}${profilePhone.replace(/\D/g, '')}`;
       if (!hasSavedRequiredProfile) {
         if (!profileName.trim()) throw new Error(profileUiText('অনুগ্রহ করে আপনার পূর্ণ নাম প্রদান করুন', 'Please provide your full name'));
-        if (!/^\+[1-9]\d{7,14}$/.test(profilePhone.trim())) throw new Error(profileUiText('দেশের কোডসহ ফোন নম্বর দিন, যেমন +8801XXXXXXXXX', 'Use a phone number with country code, e.g. +8801XXXXXXXXX'));
+        if (!/^\+[1-9]\d{7,14}$/.test(fullProfilePhone)) throw new Error(profileUiText('সঠিক ফোন নম্বরের ডিজিট দিন', 'Enter a valid phone number'));
         if (!profileImage || !profileImage.startsWith('data:')) throw new Error(profileUiText('প্রোফাইল ছবি আপলোড করুন।', 'Please upload a profile picture.'));
         if (!nidNumber.trim()) throw new Error(profileUiText('NID নম্বর বাধ্যতামূলক।', 'NID number is required.'));
         if (!nidFrontImage || !nidBackImage || !faceImage) throw new Error(profileUiText('NID-এর দুই পাশ এবং লাইভ সেলফি আবশ্যক।', 'NID front, NID back, and live selfie are required.'));
@@ -1293,7 +1316,7 @@ export default function DashboardShell() {
         throw new Error(profileUiText('প্রোফাইল ছবি বাধ্যতামূলক।', 'Profile picture is required.'));
       }
       const result = await motherWriteProfile({
-        name: profileName.trim(), phone: profilePhone.trim(), phone_type: phoneType,
+        name: profileName.trim(), phone: fullProfilePhone, phone_type: phoneType,
         profile_image_ref: profileImageKey || null,
         nid_number: nidNumber.trim(),
         nid_front: !hasSavedRequiredProfile && nidFrontImage.startsWith('data:') ? await dataUrlToBlob(nidFrontImage) : null,
@@ -1702,19 +1725,26 @@ export default function DashboardShell() {
                     </button>
                   </div>
 
-                  <input
-                    type="tel"
-                    placeholder={
-                      phoneType === 'whatsapp'
-                        ? profileCopy.whatsappPlaceholder
-                        : phoneType === 'telegram'
-                        ? profileCopy.telegramPlaceholder
-                        : profileCopy.phonePlaceholder
-                    }
-                    value={profilePhone}
-                    onChange={(e) => setProfilePhone(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors font-mono"
-                  />
+                  <div className="flex min-w-0 gap-2">
+                    <select
+                      aria-label="Phone country code"
+                      value={phoneCountryIso}
+                      onChange={(e) => setPhoneCountryIso(e.target.value)}
+                      className="w-[7.5rem] shrink-0 rounded-lg border border-slate-800 bg-slate-950 px-2 py-3 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
+                    >
+                      {phoneCountryOptions.map((country) => (
+                        <option key={country.iso} value={country.iso}>{country.iso} / {country.dialCode}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      placeholder="Number digits"
+                      value={profilePhone}
+                      onChange={(e) => setProfilePhone(e.target.value.replace(/\D/g, ''))}
+                      className="min-w-0 flex-1 bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors font-mono"
+                    />
+                  </div>
                   <p className="text-[11px] text-slate-500 mt-1">
                     {profileCopy.contactNote}
                   </p>
