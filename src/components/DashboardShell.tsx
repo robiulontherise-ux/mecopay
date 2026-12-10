@@ -3874,7 +3874,7 @@ export default function DashboardShell() {
                 : 'bg-slate-900/50 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
             }`}
           >
-            Your MecoPay
+            Account
           </button>
           
           <button
