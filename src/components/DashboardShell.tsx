@@ -1619,7 +1619,7 @@ export default function DashboardShell() {
               <div className="flex items-center gap-2">
                 <input ref={profileImageInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { handleCompressedImageUpload(e, setProfileImage); e.target.value = ''; }} />
                 <button type="button" onClick={() => profileImageInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700">
-                  <Upload className="h-3.5 w-3.5" /> {profileUiText('প্রোফাইল ছবি আপলোড (ঐচ্ছিক)', 'Upload profile photo (optional)')}
+                  <Upload className="h-3.5 w-3.5" /> Upload profile photo
                 </button>
                 {profileImage.startsWith('data:') && <span className="text-xs text-emerald-400">{profileUiText('Save চাপলে আপলোড হবে', 'Will upload when you save')}</span>}
               </div>
@@ -1668,7 +1668,6 @@ export default function DashboardShell() {
                     <label className="block text-sm font-medium text-slate-300">
                       {profileCopy.contactNumber} <span className="text-red-400">*</span>
                     </label>
-                    <span className="text-[11px] text-slate-400">{profileCopy.chooseContact}</span>
                   </div>
 
                   {/* WhatsApp / Telegram Selector with checkmark ticks */}
@@ -1744,14 +1743,7 @@ export default function DashboardShell() {
                       <ShieldAlert className="w-4 sm:w-5 h-4 sm:h-5 text-red-500 shrink-0 mt-0.5" />
                       <div className="text-xs sm:text-sm text-red-200">
                         <p className="font-bold text-red-400 mb-2">{profileCopy.criticalWarning}</p>
-                        <ul className="list-disc pl-3 sm:pl-4 space-y-1.5">
-                          <li><strong>{profileCopy.rules[0]}</strong></li>
-                          <li>{profileCopy.rules[1]}</li>
-                          <li>{profileCopy.rules[2]}</li>
-                          <li className="text-red-400 font-bold">{profileCopy.rules[3]}</li>
-                          <li className="text-amber-300 font-semibold">{profileCopy.rules[4]}</li>
-                          <li className="text-red-400 font-bold">{profileCopy.rules[5]}</li>
-                        </ul>
+                        <p className="text-amber-300 font-semibold">{profileCopy.rules[4]}</p>
                       </div>
                     </div>
                   </div>
@@ -1773,7 +1765,6 @@ export default function DashboardShell() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         {/* Front Side */}
                         <div className="border border-slate-800 rounded-xl p-4 sm:p-5 bg-slate-900/40 text-center">
-                          <span className="text-xs font-medium text-slate-400 block mb-1">{profileCopy.front}</span>
                           {nidFrontImage ? (
                             <div className="relative mb-3 aspect-[1.586/1] min-h-[190px] rounded-lg overflow-hidden bg-slate-950 border border-slate-800">
                               <img src={nidFrontImage} alt="NID Front" className="w-full h-full object-contain p-1" />
@@ -1805,7 +1796,6 @@ export default function DashboardShell() {
 
                         {/* Back Side */}
                         <div className="border border-slate-800 rounded-xl p-4 sm:p-5 bg-slate-900/40 text-center">
-                          <span className="text-xs font-medium text-slate-400 block mb-1">{profileCopy.back}</span>
                           {nidBackImage ? (
                             <div className="relative mb-3 aspect-[1.586/1] min-h-[190px] rounded-lg overflow-hidden bg-slate-950 border border-slate-800">
                               <img src={nidBackImage} alt="NID Back" className="w-full h-full object-contain p-1" />
@@ -1840,11 +1830,6 @@ export default function DashboardShell() {
 
                   {/* Face Image Card (LIVE CAMERA ONLY) */}
                   <div className="bg-slate-950/50 p-4 rounded-xl border border-slate-800">
-                    <label className="block text-sm font-medium text-slate-300 mb-2 flex items-center gap-2">
-                      <span>{profileCopy.liveSelfie}</span>
-                      <span className="text-red-400 text-xs">*Mandatory</span>
-                      <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold">{profileCopy.liveCameraOnly}</span>
-                    </label>
                     <p className="text-xs text-slate-500 mb-3">{profileCopy.selfieInstruction}</p>
                     
                     <div className="flex flex-col sm:flex-row items-center gap-6">
@@ -1878,7 +1863,6 @@ export default function DashboardShell() {
                         >
                           <Camera className="w-4 h-4" /> {faceImage ? profileCopy.retakeSelfie : profileCopy.takeSelfie}
                         </button>
-                        <p className="text-[11px] text-amber-300 font-medium">{profileCopy.selfieWarning}</p>
                         <p className="text-[11px] text-slate-400">{profileCopy.selfieTip}</p>
                       </div>
                     </div>
