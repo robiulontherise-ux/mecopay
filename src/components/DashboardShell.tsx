@@ -361,6 +361,7 @@ export default function DashboardShell() {
   const [profileName, setProfileName] = useState<string>('');
   const [profilePhone, setProfilePhone] = useState<string>('');
   const [phoneCountryIso, setPhoneCountryIso] = useState<string>(defaultPhoneCountryIso);
+  const [phoneCountryPrompt, setPhoneCountryPrompt] = useState(false);
   const selectedPhoneCountry = phoneCountryOptions.find((country) => country.iso === phoneCountryIso);
   const maxProfilePhoneDigits = selectedPhoneCountry
     ? Math.max(0, 15 - selectedPhoneCountry.dialCode.replace(/\D/g, '').length)
@@ -1684,7 +1685,7 @@ export default function DashboardShell() {
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="block text-sm font-medium text-slate-300">
-                      {profileCopy.contactNumber} <span className="text-red-400">*</span>
+                      Messaging App Number <span className="text-red-400">*</span>
                     </label>
                   </div>
 
@@ -1741,6 +1742,7 @@ export default function DashboardShell() {
                           ? Math.max(0, 15 - nextCountry.dialCode.replace(/\D/g, '').length)
                           : 15;
                         setPhoneCountryIso(nextIso);
+                        setPhoneCountryPrompt(false);
                         setProfilePhone((current) => current.slice(0, nextMaxDigits));
                       }}
                       className="w-[7.5rem] shrink-0 rounded-lg border border-slate-800 bg-slate-950 px-2 py-3 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
@@ -1753,14 +1755,20 @@ export default function DashboardShell() {
                     <input
                       type="tel"
                       inputMode="numeric"
-                      disabled={!phoneCountryIso}
+                      readOnly={!phoneCountryIso}
                       maxLength={maxProfilePhoneDigits}
                       placeholder="Number digits"
                       value={profilePhone}
+                      onClick={() => {
+                        if (!phoneCountryIso) setPhoneCountryPrompt(true);
+                      }}
                       onChange={(e) => setProfilePhone(e.target.value.replace(/\D/g, '').slice(0, maxProfilePhoneDigits))}
-                      className="min-w-0 flex-1 bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors font-mono disabled:cursor-not-allowed disabled:opacity-60"
+                      className="min-w-0 flex-1 bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors font-mono read-only:cursor-pointer read-only:opacity-70"
                     />
                   </div>
+                  {phoneCountryPrompt && !phoneCountryIso && (
+                    <p className="text-[11px] text-amber-400 mt-1">First select your country code</p>
+                  )}
                   <p className="text-[11px] text-slate-500 mt-1">
                     {profileCopy.contactNote}
                   </p>
