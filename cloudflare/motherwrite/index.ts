@@ -152,6 +152,26 @@ async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identit
   return { userId: String(row.user_id), email: row.user_email || null, profile };
 }
 
+async function readProfileByClientId(sql: Sql, clientId: string): Promise<Identity> {
+  const rows = await sql`select u.id as user_id, u.email as user_email,
+      p.id as profile_id, p.name as name, p.email as email, p.phone as phone, p.phone_type as phone_type,
+      p.verification_status as verification_status, p.rejection_reason as rejection_reason,
+      p.nid_number as nid_number, p.nid_front_key as nid_front_key, p.nid_back_key as nid_back_key,
+      p.selfie_key as selfie_key, p.profile_image_key as profile_image_key
+    from mecopay_heart.profiles p
+    join mecopay_auth."user" u on u.id = p.id
+    where p.id = ${clientId} limit 1`;
+  if (!rows[0]?.user_id || !rows[0]?.profile_id) throw new Error('IDENTITY_MAPPING_NOT_FOUND');
+  const row = rows[0];
+  const profile: Profile = {
+    id: String(row.profile_id), name: row.name, email: row.email, phone: row.phone, phone_type: row.phone_type,
+    verification_status: row.verification_status, rejection_reason: row.rejection_reason, nid_number: row.nid_number,
+    nid_front_key: row.nid_front_key, nid_back_key: row.nid_back_key, selfie_key: row.selfie_key,
+    profile_image_key: row.profile_image_key
+  };
+  return { userId: String(row.user_id), email: row.user_email || row.email || null, profile };
+}
+
 async function saveProfile(request: Request, env: Env, claims: Claims) {
   const form = await request.formData();
   const name = text(form, 'name');
@@ -161,8 +181,10 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
   const profileImageRef = text(form, 'profile_image_ref');
 
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
-  const identity = await readIdentityAndProfile(sql, claims);
-  if (claims.client_id && String(claims.client_id) !== identity.userId) throw new Error('FORBIDDEN');
+  const claimedClientId = typeof claims.client_id === 'string' ? claims.client_id.trim() : '';
+  const identity = claimedClientId
+    ? await readProfileByClientId(sql, claimedClientId)
+    : await readIdentityAndProfile(sql, claims);
   const existing = identity.profile;
   if (profileImageRef && profileImageRef !== String(existing?.profile_image_key || '')) throw new Error('PROFILE_IMAGE_REFERENCE_MISMATCH');
 
