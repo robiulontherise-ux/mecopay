@@ -217,10 +217,6 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
   }
 
   const effectiveNid = nidNumber.replace(/ /g, '') || existing?.nid_number || null;
-  if (effectiveNid) {
-    const duplicate = await sql`select 1 from mecopay_heart.profiles where nid_number = ${effectiveNid} and id <> ${identity.userId} limit 1`;
-    if (duplicate.length) throw new Error('NID_ALREADY_USED');
-  }
 
   const { provider, accountId } = parseSubject(claims.sub);
   const keys: Partial<Record<ImageField, string>> = {};
