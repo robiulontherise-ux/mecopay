@@ -6,6 +6,7 @@ type JobState = {
   status: string;
   message?: string;
   outputKey?: string;
+  storyboard?: { title?: string; description?: string; hashtags?: string[] };
 };
 
 const API_BASE = String((import.meta as any).env?.VITE_VIDEO_MAKER_API_URL || '').replace(/\/$/, '');
@@ -18,6 +19,7 @@ export default function VideoMakerPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [consent, setConsent] = useState(false);
+  const [copied, setCopied] = useState('');
   const timer = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -41,7 +43,14 @@ export default function VideoMakerPanel() {
   const poll = async (jobId: string) => {
     try {
       const data = await requestJson(`/jobs/${encodeURIComponent(jobId)}`, { method: 'GET' });
-      const current: JobState = { id: jobId, status: data.status || 'unknown', message: data.message, outputKey: data.outputKey };
+      let current: JobState = { id: jobId, status: data.status || 'unknown', message: data.message, outputKey: data.outputKey };
+      if (current.status === 'complete' || current.status === 'success') {
+        try {
+          current = { ...current, storyboard: await requestJson(`/jobs/${encodeURIComponent(jobId)}/storyboard`, { method: 'GET' }) };
+        } catch {
+          // The video remains downloadable even if metadata retrieval is temporarily unavailable.
+        }
+      }
       setJob(current);
       if (ACTIVE_STATES.has(current.status)) {
         timer.current = window.setTimeout(() => void poll(jobId), 5000);
@@ -111,6 +120,16 @@ export default function VideoMakerPanel() {
       setPassword('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not download the video');
+    }
+  };
+
+  const copyText = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+      window.setTimeout(() => setCopied(''), 1800);
+    } catch {
+      setError('Clipboard access is unavailable in this browser.');
     }
   };
 
@@ -184,6 +203,12 @@ export default function VideoMakerPanel() {
           </span>
         </div>
         {job.message && <p className="mt-3 text-sm text-slate-300">{job.message}</p>}
+        {job.storyboard && <div className="mt-5 space-y-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Generated metadata</p>
+          {job.storyboard.title && <div><p className="text-xs text-slate-500">Title</p><p className="mt-1 text-sm font-semibold text-white">{job.storyboard.title}</p><button onClick={() => void copyText('title', job.storyboard?.title || '')} className="mt-2 rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800">{copied === 'title' ? 'Copied' : 'Copy title'}</button></div>}
+          {job.storyboard.description && <div><p className="text-xs text-slate-500">Description</p><p className="mt-1 text-sm text-slate-300">{job.storyboard.description}</p><button onClick={() => void copyText('description', job.storyboard?.description || '')} className="mt-2 rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800">{copied === 'description' ? 'Copied' : 'Copy description'}</button></div>}
+          {!!job.storyboard.hashtags?.length && <div><p className="text-xs text-slate-500">Hashtags</p><p className="mt-1 text-sm text-cyan-300">{job.storyboard.hashtags.join(' ')}</p><button onClick={() => void copyText('hashtags', job.storyboard?.hashtags?.join(' ') || '')} className="mt-2 rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800">{copied === 'hashtags' ? 'Copied' : 'Copy hashtags'}</button></div>}
+        </div>}
         {(job.status === 'complete' || job.status === 'success') && <button onClick={download} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-emerald-400"><Download className="h-4 w-4" />Download final MP4</button>}
       </div>}
     </section>

@@ -152,10 +152,16 @@ export default {
       return json({ id: jobId, status: 'queued' }, 202, cors);
     }
 
-    const match = /^\/jobs\/([0-9a-f-]{36})(?:\/(video))?$/.exec(url.pathname);
+    const match = /^\/jobs\/([0-9a-f-]{36})(?:\/(video|storyboard))?$/.exec(url.pathname);
     if (match && request.method === 'GET') {
       const jobId = match[1];
       const isVideo = Boolean(match[2]);
+      const isStoryboard = match[2] === 'storyboard';
+      if (isStoryboard) {
+        const object = await env.VIDEO_OUTPUTS.get(`${OUTPUT_PREFIX}${jobId}/storyboard.json`);
+        if (!object) return json({ error: 'Generated metadata is not ready yet.' }, 404, cors);
+        return json(await object.json(), 200, cors);
+      }
       if (isVideo) {
         const object = await env.VIDEO_OUTPUTS.get(`${OUTPUT_PREFIX}${jobId}/video.mp4`);
         if (!object) return json({ error: 'The final video is not ready yet.' }, 404, cors);
