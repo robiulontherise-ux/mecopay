@@ -4,6 +4,7 @@ interface Env {
   HYPERDRIVE: { connectionString: string };
   KYC_BUCKET: R2Bucket;
   BRAND_MEDIA: R2Bucket;
+  MOTHERWRITE_GATE: DurableObjectNamespace;
   JWT_PRIVATE_KEY: string;
   BETTER_AUTH_URL?: string;
   ALLOWED_ORIGIN?: string;
@@ -18,6 +19,7 @@ const IMAGE_FIELDS = ['nid_front', 'nid_back', 'selfie', 'profile_image'] as con
 const KYC_IMAGE_FIELDS = ['nid_front', 'nid_back', 'selfie'] as const;
 const PHONE_TYPES = ['whatsapp', 'telegram', 'both'];
 const AUTH_JWT_KID = 'authworker-es256-1';
+const GATE_SHARD_COUNT = 10;
 const AUTH_JWT_PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGwAvwUqZUWi8pk4ELHSOHL3iNp/A
 llaQbGmGcXZNqIkLJyYNqEPkWCy6RJULJXjZMUNDQVuRtbNbDF1szdItKA==
@@ -80,6 +82,17 @@ function cookieToken(request: Request) {
   return request.headers.get('cookie')?.split(';').map(x => x.trim()).find(x => x.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1) || '';
 }
 function cookieHeader(token: string, maxAge: number) { return `${COOKIE}=${token}; Max-Age=${maxAge}; Path=/; Secure; HttpOnly; SameSite=Lax`; }
+function chooseGateShard() {
+  const random = new Uint32Array(1);
+  crypto.getRandomValues(random);
+  return random[0] % GATE_SHARD_COUNT;
+}
+async function checkProfileGate(env: Env) {
+  const shard = chooseGateShard();
+  const id = env.MOTHERWRITE_GATE.idFromName(`motherwrite-profile-${shard}`);
+  const gate = env.MOTHERWRITE_GATE.get(id);
+  return gate.fetch('https://motherwrite-gate/check');
+}
 function originHeaders(request: Request, env: Env): HeadersInit {
   const origin = request.headers.get('origin');
   const allowed = env.ALLOWED_ORIGIN || new URL(request.url).origin;
@@ -487,6 +500,13 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api/mother-write' && request.method === 'GET') return json({ ok: true, service: 'motherwrite' }, 200, headers);
     if (!url.pathname.startsWith('/api/mother-write')) return json({ error: 'NOT_FOUND' }, 404, headers);
+    if (url.pathname === '/api/mother-write' && request.method === 'POST') {
+      if (request.headers.get('origin') && request.headers.get('origin') !== (env.ALLOWED_ORIGIN || new URL(request.url).origin)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403, headers);
+      const gateResponse = await checkProfileGate(env);
+      if (!gateResponse.ok) {
+        return json({ error: 'PROFILE_GATE_BUSY', retryable: true }, 429, { ...headers, 'retry-after': '2' });
+      }
+    }
     let claims: Claims;
     try { claims = await verifyJwt(cookieToken(request), env); }
     catch (error) { return json({ error: error instanceof Error ? error.message : 'UNAUTHORIZED' }, 401, headers); }
@@ -497,7 +517,6 @@ export default {
       if (brandMatch && request.method === 'PATCH') return json({ ok: true, brand: await updateBrand(request, env, claims, decodeURIComponent(brandMatch[1])) }, 200, headers);
       if (brandMatch && request.method === 'DELETE') return json(await deleteBrand(request, env, claims, decodeURIComponent(brandMatch[1])), 200, headers);
       if (url.pathname === '/api/mother-write' && request.method === 'POST') {
-        if (request.headers.get('origin') && request.headers.get('origin') !== (env.ALLOWED_ORIGIN || new URL(request.url).origin)) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403, headers);
         const result = await saveProfile(request, env, claims);
         const responseHeaders = new Headers(headers);
         if (result.token) responseHeaders.set('set-cookie', cookieHeader(result.token, Math.max(0, claims.exp - Math.floor(Date.now() / 1000))));
@@ -512,3 +531,21 @@ export default {
     }
   }
 };
+
+type GateState = { window: number; count: number };
+
+export class MotherWriteGate {
+  constructor(private readonly state: DurableObjectState) {}
+
+  async fetch(): Promise<Response> {
+    const window = Math.floor(Date.now() / 1000);
+    const current = (await this.state.storage.get<GateState>('counter')) || { window, count: 0 };
+    const next: GateState = current.window === window
+      ? { window, count: current.count + 1 }
+      : { window, count: 1 };
+
+    if (next.count > 500) return new Response('PROFILE_GATE_BUSY', { status: 429 });
+    await this.state.storage.put('counter', next);
+    return new Response(null, { status: 204 });
+  }
+}

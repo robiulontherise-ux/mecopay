@@ -1333,7 +1333,8 @@ export default function DashboardShell() {
   };
 
   const handleSaveProfile = async () => {
-    setIsSavingProfile(true); setProfileMessage('');
+    setIsSavingProfile(true);
+    setProfileMessage('We are checking your NID, profile photo, and selfie, then securely saving your profile. Please wait...');
     try {
       const selectedPhoneCountry = phoneCountryOptions.find((country) => country.iso === phoneCountryIso);
       if (!selectedPhoneCountry) throw new Error(profileUiText('ফোনের দেশের কোড নির্বাচন করুন', 'Select a phone country code'));
@@ -1355,6 +1356,10 @@ export default function DashboardShell() {
         nid_back: !hasSavedRequiredProfile && nidBackImage.startsWith('data:') ? await dataUrlToBlob(nidBackImage) : null,
         selfie: !hasSavedRequiredProfile && faceImage.startsWith('data:') ? await dataUrlToBlob(faceImage) : null,
         profile_image: profileImage.startsWith('data:') ? await dataUrlToBlob(profileImage) : null
+      }, {
+        onRetry: ({ retryNumber, maxRetries, delayMs }) => {
+          setProfileMessage(`Your verification is still in progress. We are securely saving your profile. Please wait... (${retryNumber}/${maxRetries})`);
+        }
       });
       // KYC documents are now server-side only: drop every client-side NID/selfie
       // preview and never request their media URLs again.
@@ -1377,7 +1382,12 @@ export default function DashboardShell() {
       setActiveTab('brand');
       setActiveSubMenu(hasSavedRequiredProfile ? 'Dashboard' : 'Brand');
     } catch (err: any) {
-      console.error(err); showToast('Error: ' + (err.message || 'Profile save failed'), 'error'); setProfileMessage('Error: ' + (err.message || 'Profile save failed'));
+      console.error(err);
+      const message = err?.message === 'PROFILE_SAVE_RETRY_EXHAUSTED'
+        ? 'We could not complete the save right now. Please refresh the page and try again.'
+        : `Error: ${err.message || 'Profile save failed'}`;
+      showToast(message, 'error');
+      setProfileMessage(message);
     } finally { setIsSavingProfile(false); }
   };
 

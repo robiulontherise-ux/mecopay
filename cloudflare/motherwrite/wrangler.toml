@@ -23,6 +23,14 @@ bucket_name = "mecopay-brand-media"
 binding = "HYPERDRIVE"
 id = "79214e5c45c4412db305c68725b7b33d"
 
+[[durable_objects.bindings]]
+name = "MOTHERWRITE_GATE"
+class_name = "MotherWriteGate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MotherWriteGate"]
+
 # JWT_PRIVATE_KEY is an existing secret binding used only to sign the refreshed
 # Mother JWT. Verification uses the canonical Auth Worker public key embedded
 # in index.ts and sourced from the live Mother read Worker.
