@@ -8,9 +8,15 @@ ENV DEBIAN_FRONTEND=noninteractive \
     NODE_OPTIONS=--max-old-space-size=8192
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg poppler-utils nodejs npm chromium ca-certificates git build-essential \
+    ffmpeg poppler-utils chromium ca-certificates curl xz-utils git build-essential \
     libsndfile1 libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 libgomp1 \
     && rm -rf /var/lib/apt/lists/*
+
+ARG NODE_VERSION=20.19.0
+RUN arch="$(dpkg --print-architecture)" \
+    && case "$arch" in amd64) node_arch=x64 ;; arm64) node_arch=arm64 ;; *) echo "Unsupported architecture: $arch" >&2; exit 1 ;; esac \
+    && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" \
+      | tar -xJ --strip-components=1 -C /usr/local
 
 WORKDIR /app
 COPY requirements.txt /app/requirements.txt
