@@ -26,7 +26,7 @@ RUN pip install --upgrade pip \
       && pip install -r /app/requirements.txt
 
 COPY renderer/package.json renderer/package-lock.json /app/renderer/
-RUN cd /app/renderer && npm ci --no-audit --no-fund
+RUN cd /app/renderer && npm ci --ignore-scripts --no-audit --no-fund
 COPY renderer/ /app/renderer/
 COPY server.py /app/server.py
 
