@@ -1,0 +1,26 @@
+name = "mecopay-video-maker-api"
+main = "src/index.js"
+compatibility_date = "2026-12-11"
+workers_dev = true
+account_id = "fd4363e9cfebedcb962b3e0c74e113da"
+
+[observability]
+enabled = true
+
+[vars]
+ALLOWED_ORIGINS = "https://mecopay.pages.dev,https://mecopay.space,https://checkout.mecopay.space"
+
+[ai]
+binding = "AI"
+
+[[r2_buckets]]
+binding = "VIDEO_BLUEPRINTS"
+bucket_name = "mecopay-video-blueprints"
+
+[[r2_buckets]]
+binding = "VIDEO_REFERENCES"
+bucket_name = "mecopay-video-references"
+
+[[r2_buckets]]
+binding = "VIDEO_OUTPUTS"
+bucket_name = "mecopay-video-outputs"

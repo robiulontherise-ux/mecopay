@@ -1,0 +1,94 @@
+name: Configure Video Maker Pages connection
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  configure-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout production commit
+        uses: actions/checkout@v4
+
+      - name: Set Pages production API URL and verify deployment
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EXPECTED_API_URL: https://mecopay-video-maker.robiulontherise.workers.dev
+          PROJECT_NAME: mecopay
+          EXPECTED_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?Missing repository Actions secret CLOUDFLARE_API_TOKEN}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing repository Actions secret CLOUDFLARE_ACCOUNT_ID}"
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PROJECT_NAME}"
+          headers=(-H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H 'Content-Type: application/json')
+
+          # PATCH only this one production variable; leave every other Pages setting untouched.
+          patch_response=$(curl --fail --silent --show-error -X PATCH "$api" "${headers[@]}" \
+            --data "$(jq -n --arg url "$EXPECTED_API_URL" '{deployment_configs:{production:{env_vars:{VITE_VIDEO_MAKER_API_URL:{type:"plain_text",value:$url}}}}}')")
+          echo "$patch_response" | jq -e '.success == true' >/dev/null
+
+          project=$(curl --fail --silent --show-error "$api" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")
+          actual=$(echo "$project" | jq -r '.result.deployment_configs.production.env_vars.VITE_VIDEO_MAKER_API_URL.value // empty')
+          test "$actual" = "$EXPECTED_API_URL"
+          echo "Verified Pages production build variable VITE_VIDEO_MAKER_API_URL."
+
+          deployments_url="${api}/deployments?env=production"
+          deployment_id=""
+          deployment_json=""
+          # Wait until Cloudflare Pages has created and finished the production deployment for this main commit.
+          for attempt in $(seq 1 60); do
+            response=$(curl --fail --silent --show-error "$deployments_url" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")
+            deployment_json=$(echo "$response" | jq -c --arg sha "$EXPECTED_COMMIT" '[.result[] | select(.deployment_trigger.metadata.commit_hash == $sha)] | sort_by(.created_on) | last // empty')
+            if [[ -n "$deployment_json" ]]; then
+              deployment_id=$(echo "$deployment_json" | jq -r '.id')
+              status=$(echo "$deployment_json" | jq -r '.latest_stage.status // "unknown"')
+              deployed_url=$(echo "$deployment_json" | jq -r '.env_vars.VITE_VIDEO_MAKER_API_URL.value // empty')
+              if [[ "$status" == "success" && "$deployed_url" == "$EXPECTED_API_URL" ]]; then
+                echo "The production deployment already includes the configured API URL."
+                echo "Pages deployment: $(echo "$deployment_json" | jq -r '.url')"
+                exit 0
+              fi
+              if [[ "$status" == "success" || "$status" == "failure" ]]; then
+                break
+              fi
+            fi
+            echo "Waiting for the production Pages build for ${EXPECTED_COMMIT} (attempt ${attempt}/60)."
+            sleep 15
+          done
+          test -n "$deployment_id" || { echo "No production Pages deployment found for main commit ${EXPECTED_COMMIT}." >&2; exit 1; }
+
+          # If the first build started before the variable was saved, retry it now with the saved production config.
+          retry=$(curl --fail --silent --show-error -X POST "${api}/deployments/${deployment_id}/retry" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")
+          echo "$retry" | jq -e '.success == true' >/dev/null
+          final_id=$(echo "$retry" | jq -r '.result.id')
+          test -n "$final_id" && test "$final_id" != "null"
+
+          final_url="${api}/deployments/${final_id}"
+          for attempt in $(seq 1 80); do
+            final=$(curl --fail --silent --show-error "$final_url" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")
+            status=$(echo "$final" | jq -r '.result.latest_stage.status // "unknown"')
+            deployed_url=$(echo "$final" | jq -r '.result.env_vars.VITE_VIDEO_MAKER_API_URL.value // empty')
+            if [[ "$status" == "success" ]]; then
+              test "$deployed_url" = "$EXPECTED_API_URL"
+              echo "Pages deployment succeeded with the Video Maker API URL configured."
+              echo "Pages deployment: $(echo "$final" | jq -r '.result.url')"
+              exit 0
+            fi
+            if [[ "$status" == "failure" ]]; then
+              echo "The retried Pages deployment failed." >&2
+              echo "$final" | jq -c '.result.latest_stage' >&2
+              exit 1
+            fi
+            echo "Waiting for retried Pages deployment ${final_id} (attempt ${attempt}/80)."
+            sleep 15
+          done
+          echo "Timed out waiting for retried Pages deployment ${final_id}." >&2
+          exit 1
