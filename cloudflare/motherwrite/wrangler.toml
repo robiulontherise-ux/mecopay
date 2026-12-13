@@ -6,6 +6,407 @@ workers_dev = false
 preview_urls = false
 routes = [{ pattern = "mecopay.space/api/mother-write*", zone_name = "mecopay.space" }]
 
+[[queues.producers]]
+binding = "BRAND_QUEUE_00"
+queue = "brand-create-update-00"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_01"
+queue = "brand-create-update-01"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_02"
+queue = "brand-create-update-02"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_03"
+queue = "brand-create-update-03"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_04"
+queue = "brand-create-update-04"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_05"
+queue = "brand-create-update-05"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_06"
+queue = "brand-create-update-06"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_07"
+queue = "brand-create-update-07"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_08"
+queue = "brand-create-update-08"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_09"
+queue = "brand-create-update-09"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_10"
+queue = "brand-create-update-10"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_11"
+queue = "brand-create-update-11"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_12"
+queue = "brand-create-update-12"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_13"
+queue = "brand-create-update-13"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_14"
+queue = "brand-create-update-14"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_15"
+queue = "brand-create-update-15"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_16"
+queue = "brand-create-update-16"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_17"
+queue = "brand-create-update-17"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_18"
+queue = "brand-create-update-18"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_19"
+queue = "brand-create-update-19"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_20"
+queue = "brand-create-update-20"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_21"
+queue = "brand-create-update-21"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_22"
+queue = "brand-create-update-22"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_23"
+queue = "brand-create-update-23"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_24"
+queue = "brand-create-update-24"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_25"
+queue = "brand-create-update-25"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_26"
+queue = "brand-create-update-26"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_27"
+queue = "brand-create-update-27"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_28"
+queue = "brand-create-update-28"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_29"
+queue = "brand-create-update-29"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_30"
+queue = "brand-create-update-30"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_31"
+queue = "brand-create-update-31"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_32"
+queue = "brand-create-update-32"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_33"
+queue = "brand-create-update-33"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_34"
+queue = "brand-create-update-34"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_35"
+queue = "brand-create-update-35"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_36"
+queue = "brand-create-update-36"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_37"
+queue = "brand-create-update-37"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_38"
+queue = "brand-create-update-38"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_39"
+queue = "brand-create-update-39"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_40"
+queue = "brand-create-update-40"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_41"
+queue = "brand-create-update-41"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_42"
+queue = "brand-create-update-42"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_43"
+queue = "brand-create-update-43"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_44"
+queue = "brand-create-update-44"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_45"
+queue = "brand-create-update-45"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_46"
+queue = "brand-create-update-46"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_47"
+queue = "brand-create-update-47"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_48"
+queue = "brand-create-update-48"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_49"
+queue = "brand-create-update-49"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_50"
+queue = "brand-create-update-50"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_51"
+queue = "brand-create-update-51"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_52"
+queue = "brand-create-update-52"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_53"
+queue = "brand-create-update-53"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_54"
+queue = "brand-create-update-54"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_55"
+queue = "brand-create-update-55"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_56"
+queue = "brand-create-update-56"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_57"
+queue = "brand-create-update-57"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_58"
+queue = "brand-create-update-58"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_59"
+queue = "brand-create-update-59"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_60"
+queue = "brand-create-update-60"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_61"
+queue = "brand-create-update-61"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_62"
+queue = "brand-create-update-62"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_63"
+queue = "brand-create-update-63"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_64"
+queue = "brand-create-update-64"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_65"
+queue = "brand-create-update-65"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_66"
+queue = "brand-create-update-66"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_67"
+queue = "brand-create-update-67"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_68"
+queue = "brand-create-update-68"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_69"
+queue = "brand-create-update-69"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_70"
+queue = "brand-create-update-70"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_71"
+queue = "brand-create-update-71"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_72"
+queue = "brand-create-update-72"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_73"
+queue = "brand-create-update-73"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_74"
+queue = "brand-create-update-74"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_75"
+queue = "brand-create-update-75"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_76"
+queue = "brand-create-update-76"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_77"
+queue = "brand-create-update-77"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_78"
+queue = "brand-create-update-78"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_79"
+queue = "brand-create-update-79"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_80"
+queue = "brand-create-update-80"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_81"
+queue = "brand-create-update-81"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_82"
+queue = "brand-create-update-82"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_83"
+queue = "brand-create-update-83"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_84"
+queue = "brand-create-update-84"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_85"
+queue = "brand-create-update-85"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_86"
+queue = "brand-create-update-86"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_87"
+queue = "brand-create-update-87"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_88"
+queue = "brand-create-update-88"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_89"
+queue = "brand-create-update-89"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_90"
+queue = "brand-create-update-90"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_91"
+queue = "brand-create-update-91"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_92"
+queue = "brand-create-update-92"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_93"
+queue = "brand-create-update-93"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_94"
+queue = "brand-create-update-94"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_95"
+queue = "brand-create-update-95"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_96"
+queue = "brand-create-update-96"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_97"
+queue = "brand-create-update-97"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_98"
+queue = "brand-create-update-98"
+
+[[queues.producers]]
+binding = "BRAND_QUEUE_99"
+queue = "brand-create-update-99"
+
+
 [vars]
 BETTER_AUTH_URL = "https://mecopay.space"
 ALLOWED_ORIGIN = "https://mecopay.space"

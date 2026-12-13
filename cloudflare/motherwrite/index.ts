@@ -5,6 +5,7 @@ interface Env {
   KYC_BUCKET: R2Bucket;
   BRAND_MEDIA: R2Bucket;
   MOTHERWRITE_GATE: DurableObjectNamespace;
+  [key: `BRAND_QUEUE_${string}`]: { send(message: unknown): Promise<void> };
   JWT_PRIVATE_KEY: string;
   BETTER_AUTH_URL?: string;
   ALLOWED_ORIGIN?: string;
@@ -374,6 +375,37 @@ function parseMaybe(value: string | File | null, fallback: any = null) {
   try { return JSON.parse(textValue); } catch { return textValue; }
 }
 
+async function chooseBrandQueue(env: Env, userId: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(userId));
+  const bytes = new Uint8Array(digest);
+  const queueIndex = ((bytes[0] << 8) | bytes[1]) % 100;
+  const suffix = String(queueIndex).padStart(2, '0');
+  const binding = `BRAND_QUEUE_${suffix}` as `BRAND_QUEUE_${string}`;
+  const queue = env[binding];
+  if (!queue || typeof queue.send !== 'function') throw new Error('BRAND_QUEUE_NOT_CONFIGURED');
+  return { queue, queueIndex };
+}
+
+function brandQueueValues(values: Record<string, any>, logoRef: string | null) {
+  return {
+    name: String(values.name || '').trim(),
+    website_url: values.website_url || null,
+    logo_url: logoRef || dataUrlOrNull(values.logo_url),
+    support_email: values.support_email || null,
+    support_phone: values.support_phone || null,
+    whatsapp_number: values.whatsapp_number || null,
+    whatsapp_username: values.whatsapp_username || null,
+    support_page_url: values.support_page_url || null,
+    facebook_page_url: values.facebook_page_url || null,
+    telegram_number: values.telegram_number || null,
+    telegram_username: values.telegram_username || null,
+    personal_api: Boolean(values.personal_api),
+    merchant_api: Boolean(values.merchant_api),
+    international_api: Boolean(values.international_api),
+    redirect_links: values.redirect_links || {}
+  };
+}
+
 async function brandIdentity(sql: Sql, claims: Claims) {
   const clientId = typeof claims.client_id === 'string' ? claims.client_id.trim() : '';
   if (clientId) return { userId: clientId, email: null };
@@ -422,75 +454,39 @@ async function uploadBrandLogo(env: Env, userId: string, brandId: string | null,
 }
 
 async function createBrand(request: Request, env: Env, claims: Claims) {
-  const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
-  const identity = await brandIdentity(sql, claims);
+  const userId = typeof claims.client_id === 'string' ? claims.client_id.trim() : '';
+  if (!userId) throw new Error('IDENTITY_MAPPING_NOT_FOUND');
   const { values, logo } = await readBrandPayload(request);
   const name = validateBrandValues(values);
-  const uploaded = await uploadBrandLogo(env, identity.userId, null, values, logo);
+  const uploaded = await uploadBrandLogo(env, userId, null, values, logo);
   const apiKey = `mp_live_${randomToken(32)}`;
   const webhookSecret = `whsec_${randomToken(32)}`;
-  try {
-    const rows = await sql.unsafe(`insert into mecopay_heart.brands
-      (user_id, name, website_url, logo_url, api_key, webhook_secret,
-       support_email, support_phone, whatsapp_number, whatsapp_username, support_page_url,
-       facebook_page_url, telegram_number, telegram_username, personal_api, merchant_api,
-       international_api, redirect_links)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
-      returning ${BRAND_COLUMNS}`, [identity.userId, name, values.website_url || null,
-      uploaded.url || uploaded.ref || dataUrlOrNull(values.logo_url), apiKey, webhookSecret, values.support_email || null,
-      values.support_phone || null, values.whatsapp_number || null, values.whatsapp_username || null,
-      values.support_page_url || null, values.facebook_page_url || null, values.telegram_number || null,
-      values.telegram_username || null, Boolean(values.personal_api), Boolean(values.merchant_api),
-      Boolean(values.international_api), values.redirect_links || {}]);
-    if (!rows[0]) throw new Error('MOTHER_WRITE_FAILED');
-    await refreshBrandCache(sql, env, identity.userId);
-    return publicBrand(rows[0], env);
-  } catch (error) {
-    if (uploaded.key) await env.BRAND_MEDIA.delete(uploaded.key).catch(() => undefined);
-    throw error;
-  }
+  const { queue, queueIndex } = await chooseBrandQueue(env, userId);
+  const queuedValues = brandQueueValues(values, uploaded.url || uploaded.ref || null);
+  await queue.send({ operation: 'create', action: 'create', user_id: userId, brand_id: null, api_key: apiKey, webhook_secret: webhookSecret, ...queuedValues });
+  return { id: null, user_id: userId, ...queuedValues, api_key: apiKey, webhook_secret: webhookSecret, queue_index: queueIndex };
 }
 
 function dataUrlOrNull(value: any) { return typeof value === 'string' && !value.startsWith('data:') ? value : null; }
 
 async function updateBrand(request: Request, env: Env, claims: Claims, brandId: string) {
-  const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
-  const identity = await brandIdentity(sql, claims);
+  const userId = typeof claims.client_id === 'string' ? claims.client_id.trim() : '';
+  if (!userId) throw new Error('IDENTITY_MAPPING_NOT_FOUND');
   const { values, logo } = await readBrandPayload(request);
   if (!isUuid(brandId)) throw new Error('INVALID_BRAND_ID');
   validateBrandValues(values);
   const oldLogo = typeof values.logo_ref === 'string' ? values.logo_ref : null;
   const oldKey = oldLogo?.startsWith('r2://') ? oldLogo.slice(5) : null;
-  const expectedPrefix = `brands/${safePart(identity.userId)}/${safePart(brandId)}/`;
+  const expectedPrefix = `brands/${safePart(userId)}/${safePart(brandId)}/`;
   if (oldKey && !oldKey.startsWith(expectedPrefix)) throw new Error('INVALID_LOGO_REFERENCE');
   const hasNewLogo = Boolean(logo) || (typeof values.logo_url === 'string' && values.logo_url.startsWith('data:'));
   if (hasNewLogo && oldKey) await env.BRAND_MEDIA.delete(oldKey).catch(() => undefined);
-  const uploaded = await uploadBrandLogo(env, identity.userId, brandId, values, logo);
+  const uploaded = await uploadBrandLogo(env, userId, brandId, values, logo);
   const nextLogo = uploaded.key ? (uploaded.url || uploaded.ref) : (hasNewLogo ? null : (dataUrlOrNull(values.logo_url) || oldLogo));
-  let rows;
-  try {
-    rows = await sql.unsafe(`update mecopay_heart.brands set
-      name=$1, website_url=$2, logo_url=$3, support_email=$4, support_phone=$5,
-      whatsapp_number=$6, whatsapp_username=$7, support_page_url=$8, facebook_page_url=$9,
-      telegram_number=$10, telegram_username=$11, personal_api=$12, merchant_api=$13,
-      international_api=$14, redirect_links=$15
-      where id=$16 and user_id=$17 returning ${BRAND_COLUMNS}`,
-      [String(values.name || '').trim(), values.website_url || null,
-        nextLogo,
-        values.support_email || null, values.support_phone || null,
-        values.whatsapp_number || null, values.whatsapp_username || null,
-        values.support_page_url || null, values.facebook_page_url || null,
-        values.telegram_number || null, values.telegram_username || null,
-        Boolean(values.personal_api), Boolean(values.merchant_api),
-        Boolean(values.international_api), values.redirect_links || {},
-        brandId, identity.userId]);
-  } catch (error) {
-    if (uploaded.key) await env.BRAND_MEDIA.delete(uploaded.key).catch(() => undefined);
-    throw error;
-  }
-  if (!rows[0]) throw new Error('BRAND_NOT_FOUND');
-  await refreshBrandCache(sql, env, identity.userId);
-  return publicBrand(rows[0], env);
+  const { queue, queueIndex } = await chooseBrandQueue(env, userId);
+  const queuedValues = brandQueueValues(values, nextLogo);
+  await queue.send({ operation: 'update', action: 'update', user_id: userId, brand_id: brandId, ...queuedValues });
+  return { id: brandId, user_id: userId, ...queuedValues, queue_index: queueIndex };
 }
 
 async function deleteBrand(request: Request, env: Env, claims: Claims, brandId: string) {
