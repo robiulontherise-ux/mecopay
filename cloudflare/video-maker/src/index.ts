@@ -58,7 +58,8 @@ function json(data: unknown, status = 200, headers: HeadersInit = {}) {
 
 function corsHeaders(request: Request, env: Env): Headers {
   const origin = request.headers.get('Origin') || '';
-  const allowed = origin === env.ALLOWED_ORIGIN || /^https?:\/\/localhost(:\d+)?$/.test(origin);
+  const allowedOrigins = env.ALLOWED_ORIGIN.split(',').map((value) => value.trim()).filter(Boolean);
+  const allowed = allowedOrigins.includes(origin) || /^https?:\/\/localhost(:\d+)?$/.test(origin);
   const headers = new Headers({
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',

@@ -8,7 +8,7 @@ workers_dev = true
 enabled = true
 
 [vars]
-ALLOWED_ORIGIN = "https://mecopay.pages.dev"
+ALLOWED_ORIGIN = "https://mecopay.pages.dev,https://mecopay.space,https://checkout.mecopay.space"
 VIDEO_BLUEPRINT_PREFIX = ""
 VIDEO_REFERENCE_PREFIX = ""
 
