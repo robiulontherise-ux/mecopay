@@ -1,0 +1,58 @@
+name: Deploy Video Maker to Cloudflare
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/video-maker-pipeline
+    paths:
+      - 'cloudflare/video-maker/**'
+      - '.github/workflows/video-maker-deploy.yml'
+      - 'src/components/admin/VideoMakerPanel.tsx'
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-video-maker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Video Maker branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/video-maker-pipeline
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: cloudflare/video-maker/renderer/package-lock.json
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4.173.1
+
+      - name: Set Video Maker password secret
+        working-directory: cloudflare/video-maker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VIDEO_MAKER_PASSWORD: ${{ secrets.VIDEO_MAKER_PASSWORD }}
+        run: |
+          printf '%s' "$VIDEO_MAKER_PASSWORD" | wrangler secret put VIDEO_MAKER_PASSWORD --config wrangler.toml
+
+      - name: Build and deploy Worker, Workflow and Container
+        working-directory: cloudflare/video-maker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          wrangler deploy --config wrangler.toml --containers-rollout immediate
+
+      - name: Verify deployed Worker health
+        env:
+          VIDEO_MAKER_WORKER_URL: https://mecopay-video-maker.${{ secrets.CLOUDFLARE_WORKERS_SUBDOMAIN }}.workers.dev
+        run: |
+          curl --fail --retry 5 --retry-delay 5 "$VIDEO_MAKER_WORKER_URL/health"
+          echo "VIDEO_MAKER_WORKER_URL=$VIDEO_MAKER_WORKER_URL" >> "$GITHUB_STEP_SUMMARY"
