@@ -12,6 +12,7 @@ import Marketplace from './Marketplace';
 import HeadlessOrchestrator from './admin/HeadlessOrchestrator';
 import FreelancerApplicationsAdmin from './admin/FreelancerApplicationsAdmin';
 import InfluencerMaintenance from './admin/InfluencerMaintenance';
+import VideoMaker from './admin/VideoMaker';
 import FreelancerApplicationSection from './FreelancerApplicationSection';
 import FreelancerWorkspace from './FreelancerWorkspace';
 import InfluencerWorkspace from './InfluencerWorkspace';
@@ -1180,7 +1181,7 @@ export default function DashboardShell() {
     ...(isAdmin && {
       admin: {
         title: 'Admin Panel',
-        items: ['Overview', 'Users', 'Freelancer Applications', 'Influencer Maintenance', 'Sms Forwarder Settings', 'Headless Orchestrator', 'System Settings', 'Reports']
+        items: ['Overview', 'Users', 'Freelancer Applications', 'Influencer Maintenance', 'Sms Forwarder Settings', 'Headless Orchestrator', 'System Settings', 'Reports', 'Video Maker']
       }
     })
   };
@@ -3846,6 +3847,10 @@ export default function DashboardShell() {
           <HeadlessOrchestrator />
         </div>
       );
+    }
+
+    if (activeSubMenu === 'Video Maker' && isAdmin) {
+      return <VideoMaker />;
     }
 
     // Default placeholder

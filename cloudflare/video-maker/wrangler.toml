@@ -1,0 +1,59 @@
+name = "mecopay-video-maker"
+main = "src/index.ts"
+compatibility_date = "2026-12-11"
+compatibility_flags = ["nodejs_compat"]
+account_id = "fd4363e9cfebedcb962b3e0c74e113da"
+workers_dev = true
+upload_source_maps = true
+
+[limits]
+cpu_ms = 300000
+
+[ai]
+binding = "AI"
+
+[[r2_buckets]]
+binding = "BLUEPRINTS"
+bucket_name = "mecopay-video-blueprints"
+
+[[r2_buckets]]
+binding = "REFERENCES"
+bucket_name = "mecopay-video-references"
+
+[[r2_buckets]]
+binding = "OUTPUTS"
+bucket_name = "mecopay-video-outputs"
+
+[[workflows]]
+name = "mecopay-video-generation"
+binding = "VIDEO_WORKFLOW"
+class_name = "VideoMakerWorkflow"
+
+[[durable_objects.bindings]]
+name = "COORDINATOR"
+class_name = "JobCoordinator"
+
+[[durable_objects.bindings]]
+name = "VIDEO_RENDERER"
+class_name = "VideoRenderer"
+
+[[containers]]
+class_name = "VideoRenderer"
+scheduling_policy = "durable_object"
+
+[containers.images.base]
+dockerfile = "./Dockerfile"
+
+[exports.JobCoordinator]
+type = "durable-object"
+storage = "sqlite"
+
+[exports.VideoRenderer]
+type = "durable-object"
+storage = "sqlite"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true

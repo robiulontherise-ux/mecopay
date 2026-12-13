@@ -1,0 +1,10 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+transformers==4.46.3
+accelerate==1.2.1
+safetensors==0.5.2
+soundfile==0.13.1
+numpy<2.0
+librosa==0.10.2.post1
+indicf5 @ git+https://github.com/AI4Bharat/IndicF5.git

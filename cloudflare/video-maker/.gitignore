@@ -1,0 +1,15 @@
+node_modules/
+.wrangler/
+.dev.vars
+__pycache__/
+*.py[cod]
+worker-configuration.d.ts
+.tmp/
+/tmp/
+/tmp-*
+*.mp4
+*.wav
+*.mp3
+*.pt
+*.safetensors
+*.bin
