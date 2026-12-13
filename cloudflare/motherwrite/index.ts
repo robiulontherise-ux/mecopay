@@ -519,9 +519,9 @@ export default {
     catch (error) { return json({ error: error instanceof Error ? error.message : 'UNAUTHORIZED' }, 401, headers); }
     try {
       if (url.pathname.endsWith('/media') && request.method === 'GET') return await media(env, claims, request);
-      if (url.pathname === '/api/mother-write/brands' && request.method === 'POST') return json({ ok: true, queued: false, operation: 'create', brand: await createBrand(request, env, claims) }, 201, headers);
+      if (url.pathname === '/api/mother-write/brands' && request.method === 'POST') return json({ ok: true, queued: true, operation: 'create', brand: await createBrand(request, env, claims) }, 202, headers);
       const brandMatch = url.pathname.match(/^\/api\/mother-write\/brands\/([^/]+)$/);
-      if (brandMatch && request.method === 'PATCH') return json({ ok: true, queued: false, operation: 'update', brand: await updateBrand(request, env, claims, decodeURIComponent(brandMatch[1])) }, 200, headers);
+      if (brandMatch && request.method === 'PATCH') return json({ ok: true, queued: true, operation: 'update', brand: await updateBrand(request, env, claims, decodeURIComponent(brandMatch[1])) }, 202, headers);
       if (brandMatch && request.method === 'DELETE') return json(await deleteBrand(request, env, claims, decodeURIComponent(brandMatch[1])), 200, headers);
       if (url.pathname === '/api/mother-write' && request.method === 'POST') {
         const result = await saveProfile(request, env, claims);
