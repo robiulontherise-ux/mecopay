@@ -37,7 +37,7 @@ import { getFeatureCopy, getHeroChunks, getSectionCopy, getTickerCopy } from '..
 import { useLocale } from '../lib/LocaleContext';
 import { getProfileCopy } from '../lib/profileLocalization';
 import { motherWriteMedia, motherWriteProfile, dataUrlToBlob } from '../lib/motherWrite';
-import { readBrands, createBrand, updateBrand, deleteBrand } from '../lib/brands';
+import { readBrands, createBrand, updateBrand, deleteBrand, type Brand, type BrandWriteSnapshot } from '../lib/brands';
 import { ASIA_COUNTRIES, AFRICA_COUNTRIES } from '../lib/countries';
 import { PHONE_COUNTRIES } from '../lib/phoneCountries';
 
@@ -49,6 +49,13 @@ function displayLoginIdentifier(email?: string | null): string {
 
 const phoneCountryOptions = [...PHONE_COUNTRIES].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 const defaultPhoneCountryIso = '';
+
+type BrandStatus = 'processing' | 'completed' | 'failed';
+type DashboardBrand = BrandWriteSnapshot & {
+  id: string | null;
+  status: BrandStatus;
+  pendingKey?: string;
+};
 
 function splitStoredPhone(value?: string | null): { countryIso: string; digits: string } {
   const normalized = value?.trim() || '';
@@ -453,7 +460,7 @@ export default function DashboardShell() {
   // Mock Brands Data
   
   // Real Brand States
-  const [brands, setBrands] = useState<any[]>([]);
+  const [brands, setBrands] = useState<DashboardBrand[]>([]);
   const [isLoadingBrands, setIsLoadingBrands] = useState(false);
   const [webhooks, setWebhooks] = useState<any[]>([]);
   const [webhookForm, setWebhookForm] = useState({ brand_id: '', payload_url: '', webhook_secret: '' });
@@ -479,13 +486,15 @@ export default function DashboardShell() {
     verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false
   });
 
+  const hasBrandOperation = brands.some((brand) => brand.status === 'processing');
+
   // Fetch the authenticated client's brands from MotherRead. The list is the
   // shared in-memory source for the brand page and every service dropdown.
   const fetchBrands = async () => {
     setIsLoadingBrands(true);
     try {
       if (user?.id) {
-        setBrands(await readBrands());
+        setBrands((await readBrands()).map((brand) => ({ ...brand, status: 'completed' as const })));
       } else {
         setBrands([]);
       }
@@ -622,6 +631,18 @@ export default function DashboardShell() {
     fetchWebhooks();
   }, [user]);
 
+  const findFinalBrand = async (brandId: string | null, name: string): Promise<Brand | null> => {
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const finalBrands = await readBrands();
+      const match = brandId
+        ? finalBrands.find((brand) => String(brand.id) === String(brandId))
+        : finalBrands.find((brand) => brand.name === name);
+      if (match) return match;
+      await new Promise((resolve) => window.setTimeout(resolve, 500));
+    }
+    return null;
+  };
+
   // Handle Create / Edit Brand Modal
     const handleOpenCreateBrand = () => {
     setEditingBrandId(null);
@@ -681,6 +702,7 @@ export default function DashboardShell() {
   };
 
   const handleSaveBrand = async () => {
+    if (hasBrandOperation) return;
     if (!brandForm.name.trim()) {
       showToast("Brand Name is required!", "error");
       return;
@@ -719,23 +741,43 @@ export default function DashboardShell() {
       }
     };
     
+    const operationId = editingBrandId ? String(editingBrandId) : null;
+    const pendingKey = `brand-operation-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const pendingBrand: DashboardBrand = {
+      ...(existingBrand || {}),
+      ...dbPayload,
+      id: operationId,
+      user_id: user?.id || existingBrand?.user_id || null,
+      status: 'processing',
+      pendingKey
+    };
+    setBrands((prev) => operationId
+      ? prev.map((brand) => String(brand.id) === operationId ? pendingBrand : brand)
+      : [pendingBrand, ...prev]);
+    setShowBrandModal(false);
+    setEditingBrandId(null);
+
     try {
-      if (editingBrandId) {
-        const updated = await updateBrand(String(editingBrandId), dbPayload as any);
-        setBrands(prev => prev.map(b => String(b.id) === String(editingBrandId) ? updated : b));
-        showToast("Updated successfully!", 'success');
-      } else {
-        const created = await createBrand(dbPayload as any);
-        setBrands(prev => [created, ...prev]);
-        showToast("Created successfully!", "success");
-      }
+      const response = operationId
+        ? await updateBrand(operationId, dbPayload as any)
+        : await createBrand(dbPayload as any);
+      const snapshot: BrandWriteSnapshot = response.brand;
+      const finalBrand = snapshot.id
+        ? await findFinalBrand(String(snapshot.id), dbPayload.name)
+        : await findFinalBrand(operationId, dbPayload.name);
+      if (!finalBrand) throw new Error('BRAND_READ_AFTER_WRITE_TIMEOUT');
+      setBrands((prev) => operationId
+        ? prev.map((brand) => String(brand.id) === operationId ? { ...finalBrand, status: 'completed' as const } : brand)
+        : prev.map((brand) => brand.pendingKey === pendingKey ? { ...finalBrand, status: 'completed' as const } : brand));
+      showToast(operationId ? "Updated successfully!" : "Created successfully!", 'success');
     } catch (err) {
       console.error(err);
-      showToast(editingBrandId ? "Failed to update!" : "Failed to create!", 'error');
+      setBrands((prev) => prev.map((brand) => brand.pendingKey === pendingKey || (operationId && String(brand.id) === operationId)
+        ? { ...brand, status: 'failed' as const }
+        : brand));
+      showToast(operationId ? "Failed to update!" : "Failed to create!", 'error');
     } finally {
-      setShowBrandModal(false);
-      setEditingBrandId(null);
-        setBrandForm({
+      setBrandForm({
         name: '', website_url: '', allow_telegram: false, allow_tally: false, allow_facebook: false, allow_whatsapp: false, allow_drive: false, allow_youtube: false, logo_url: '', logo_ref: null, support_email: '', support_phone: '', whatsapp_number: '', whatsapp_username: '', support_page_url: '', facebook_page_url: '', telegram_number: '', telegram_username: '', verify_trx_id: false, verify_phone: false, merchant_api: false, personal_api: false, international_api: false
       });
     }
@@ -1464,7 +1506,8 @@ export default function DashboardShell() {
             </div>
             <button 
               onClick={handleOpenCreateBrand}
-              className="flex items-center gap-2 bg-blue-500 hover:bg-blue-400 text-white px-5 py-2.5 rounded-lg text-sm font-bold transition-colors shadow-sm"
+              disabled={hasBrandOperation}
+              className="flex items-center gap-2 bg-blue-500 hover:bg-blue-400 text-white px-5 py-2.5 rounded-lg text-sm font-bold transition-colors shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus className="w-5 h-5" />
               Add New Brand
@@ -1513,7 +1556,7 @@ export default function DashboardShell() {
                 </thead>
                 <tbody className="divide-y divide-slate-700/50">
                   {brands.map((brand, index) => (
-                    <tr key={brand.id} className="hover:bg-slate-800/30 transition-colors">
+                    <tr key={brand.pendingKey || brand.id || `brand-${index}`} className={`hover:bg-slate-800/30 transition-colors ${brand.status === 'processing' ? 'opacity-75' : ''}`}>
                       <td className="px-6 py-4 text-sm text-slate-400">{index + 1}</td>
                       <td className="px-6 py-4 text-sm font-bold text-white">
                         <div className="flex items-center gap-3">
@@ -1568,13 +1611,14 @@ export default function DashboardShell() {
                       </td>
                       <td className="px-6 py-4">
                         <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-green-500/20 text-green-400 border border-green-500/20">
-                          {brand.status || 'Active'}
+                          {brand.status === 'processing' ? 'Processing' : brand.status === 'failed' ? 'Failed' : 'Completed'}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right pr-6 relative">
                         <button 
+                          disabled={brand.status === 'processing'}
                           onClick={() => setActiveBrandDropdown(activeBrandDropdown === brand.id ? null : brand.id)}
-                          className="p-2 text-slate-400 hover:text-white transition-colors focus:outline-none"
+                          className="p-2 text-slate-400 hover:text-white transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <MoreVertical className="w-5 h-5" />
                         </button>
@@ -1582,11 +1626,11 @@ export default function DashboardShell() {
                         {/* Dropdown */}
                         {activeBrandDropdown === brand.id && (
                           <div className="absolute right-12 top-10 w-48 bg-[#1e293b] border border-slate-700 rounded-lg shadow-xl py-2 z-50">
-                            <button onClick={() => handleOpenEditBrand(brand)} className="w-full text-left px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white flex items-center gap-2 transition-colors">
+                            <button disabled={brand.status !== 'completed' || !brand.id} onClick={() => handleOpenEditBrand(brand)} className="w-full text-left px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white flex items-center gap-2 transition-colors disabled:cursor-not-allowed disabled:opacity-40">
                               <Edit className="w-4 h-4" /> Edit Brand Settings
                             </button>
                             
-                            <button onClick={() => handleDeleteBrand(brand.id)} className="w-full text-left px-4 py-2 text-sm text-red-400 hover:bg-slate-800 hover:text-red-300 flex items-center gap-2 transition-colors">
+                            <button disabled={brand.status !== 'completed' || !brand.id} onClick={() => brand.id && handleDeleteBrand(brand.id)} className="w-full text-left px-4 py-2 text-sm text-red-400 hover:bg-slate-800 hover:text-red-300 flex items-center gap-2 transition-colors disabled:cursor-not-allowed disabled:opacity-40">
                               <Trash2 className="w-4 h-4" /> Delete Brand
                             </button>
                           </div>

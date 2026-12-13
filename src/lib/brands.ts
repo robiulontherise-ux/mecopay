@@ -1,6 +1,6 @@
 export type Brand = {
   id: string;
-  user_id?: string;
+  user_id?: string | null;
   name: string;
   website_url?: string | null;
   logo_url?: string | null;
@@ -20,6 +20,16 @@ export type Brand = {
   international_api?: boolean | null;
   redirect_links?: Record<string, unknown> | null;
   created_at?: string | null;
+};
+
+export type BrandWriteSnapshot = Omit<Brand, 'id'> & {
+  id?: string | null;
+};
+
+export type BrandWriteResponse = {
+  ok?: boolean;
+  queued?: boolean;
+  brand: BrandWriteSnapshot;
 };
 
 export type BrandInput = Omit<Brand, 'id' | 'user_id' | 'api_key' | 'webhook_secret' | 'created_at'> & {
@@ -58,27 +68,26 @@ export async function readBrandCredentials(brandId: string): Promise<Pick<Brand,
     cache: 'no-store',
     headers: { Accept: 'application/json' }
   });
-  return parseResponse(response).then((body: any) => body.brand || body);
+  const body = await parseResponse<{ brand?: Pick<Brand, 'id' | 'api_key' | 'webhook_secret'> } | Pick<Brand, 'id' | 'api_key' | 'webhook_secret'>>(response);
+  return 'brand' in body && body.brand ? body.brand : body;
 }
 
-export async function createBrand(input: BrandInput): Promise<Brand> {
+export async function createBrand(input: BrandInput): Promise<BrandWriteResponse> {
   const response = await fetch('/api/mother-write/brands', {
     method: 'POST',
     credentials: 'include',
     body: toFormData(input)
   });
-  const body = await parseResponse<{ brand: Brand }>(response);
-  return body.brand;
+  return parseResponse<BrandWriteResponse>(response);
 }
 
-export async function updateBrand(brandId: string, input: BrandInput): Promise<Brand> {
+export async function updateBrand(brandId: string, input: BrandInput): Promise<BrandWriteResponse> {
   const response = await fetch(`/api/mother-write/brands/${encodeURIComponent(brandId)}`, {
     method: 'PATCH',
     credentials: 'include',
     body: toFormData(input)
   });
-  const body = await parseResponse<{ brand: Brand }>(response);
-  return body.brand;
+  return parseResponse<BrandWriteResponse>(response);
 }
 
 export async function deleteBrand(brandId: string): Promise<void> {
