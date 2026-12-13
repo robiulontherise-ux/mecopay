@@ -50,9 +50,11 @@ const PORT = 8080;
 const CONTAINER_INACTIVITY_MS = 30 * 60 * 1000;
 
 function json(data: unknown, status = 200, headers: HeadersInit = {}) {
+  const responseHeaders = new Headers(headers);
+  if (!responseHeaders.has('Content-Type')) responseHeaders.set('Content-Type', 'application/json; charset=utf-8');
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers },
+    headers: responseHeaders,
   });
 }
 
