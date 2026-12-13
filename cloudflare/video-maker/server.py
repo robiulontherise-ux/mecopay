@@ -44,6 +44,34 @@ def extract_reference_audio(source: Path, destination: Path) -> None:
     ], timeout=300)
 
 
+def load_bangla_model():
+    from chatterbox.models.t3.t3 import T3
+    from chatterbox.tts import ChatterboxTTS
+    from huggingface_hub import hf_hub_download
+    from safetensors.torch import load_file
+
+    cache = Path(os.environ.get('HF_HOME', '/opt/model-cache')) / 'bangla-chatterbox'
+    cache.mkdir(parents=True, exist_ok=True)
+    base = cache / 'pretrained_models'
+    base.mkdir(exist_ok=True)
+    for filename in ('ve.safetensors', 't3_cfg.safetensors', 's3gen.safetensors', 'conds.pt'):
+        target = base / filename
+        if not target.exists():
+            downloaded = hf_hub_download('ResembleAI/chatterbox', filename=filename, local_dir=str(base))
+            if Path(downloaded) != target: shutil.copy2(downloaded, target)
+    model_repo = os.environ.get('BANGLA_TTS_MODEL', 'EMTIAZZ/bangladeshi-bangla-tts-chatterbox-888k')
+    hf_hub_download(model_repo, filename='tokenizer.json', local_dir=str(base))
+    weights = hf_hub_download(model_repo, filename='t3_bangla_888k.safetensors', local_dir=str(cache))
+    tts = ChatterboxTTS.from_local(str(base), device='cpu')
+    tts.t3.hp.text_tokens_dict_size = 4240
+    new_t3 = T3(hp=tts.t3.hp)
+    state = load_file(weights, device='cpu')
+    if any(key.startswith('t3.') for key in state): state = {key[3:]: value for key, value in state.items() if key.startswith('t3.')}
+    new_t3.load_state_dict(state, strict=True)
+    tts.t3 = new_t3
+    return tts
+
+
 def synthesize_and_render(job_id: str, job_dir: Path, storyboard: dict[str, Any]) -> None:
     try:
         update(job_id, status='running', stage='Preparing the reference voice', progress=5)
@@ -63,7 +91,8 @@ def synthesize_and_render(job_id: str, job_dir: Path, storyboard: dict[str, Any]
             'turkish': 'tr', 'tr': 'tr', 'chinese': 'zh', 'zh': 'zh',
         }
         language_id = language_aliases.get(language)
-        if language_id is None:
+        is_bangla = language in ('bn', 'bn-bd', 'bengali', 'bangla') or any('\u0980' <= char <= '\u09ff' for scene in storyboard.get('scenes', []) for char in str(scene.get('narration') or ''))
+        if language_id is None and not is_bangla:
             raise RuntimeError(
                 f"Chatterbox's current open-source multilingual model does not declare '{language}' as supported. "
                 'Choose a supported language or replace the TTS engine before retrying.'
@@ -74,10 +103,10 @@ def synthesize_and_render(job_id: str, job_dir: Path, storyboard: dict[str, Any]
         import torch
         from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
-        model = ChatterboxMultilingualTTS.from_pretrained(device='cpu', t3_model='v3')
+        model = load_bangla_model() if is_bangla else ChatterboxMultilingualTTS.from_pretrained(device='cpu', t3_model='v3')
         scene_audio: list[Path] = []
         scene_props: list[dict[str, Any]] = []
-        model.prepare_conditionals(str(ref_wav))
+        if not is_bangla: model.prepare_conditionals(str(ref_wav))
         for index, scene in enumerate(storyboard.get('scenes', [])):
             narration = str(scene.get('narration') or '').strip()
             if not narration:
@@ -85,7 +114,10 @@ def synthesize_and_render(job_id: str, job_dir: Path, storyboard: dict[str, Any]
             update(job_id, stage=f'Generating narration segment {index + 1}', progress=min(15 + int(index / max(1, len(storyboard['scenes'])) * 35), 48))
             emphasis = min(0.8, max(0.2, float(scene.get('exaggeration', 0.5))))
             pace = min(1.25, max(0.75, float(scene.get('pace', 1.0))))
-            generated = model.generate(narration, language_id=language_id, exaggeration=emphasis)
+            if is_bangla:
+                generated = model.generate(text=narration, audio_prompt_path=str(ref_wav), exaggeration=emphasis, cfg_weight=0.5, temperature=0.3, repetition_penalty=1.2, min_new_tokens=150)
+            else:
+                generated = model.generate(narration, language_id=language_id, exaggeration=emphasis)
             raw_chunk = job_dir / f'narration-raw-{index:04d}.wav'
             chunk = job_dir / f'narration-{index:04d}.wav'
             audio = generated.detach().cpu().squeeze().numpy()
@@ -114,6 +146,11 @@ def synthesize_and_render(job_id: str, job_dir: Path, storyboard: dict[str, Any]
         render_public = job_dir / 'public'
         render_public.mkdir(exist_ok=True)
         shutil.copy2(narration_wav, render_public / 'narration.wav')
+        image_dir = job_dir / 'images'
+        image_dir.mkdir(exist_ok=True)
+        image_files = sorted(image_dir.glob('*'))
+        for image_path in image_files:
+            shutil.copy2(image_path, render_public / image_path.name)
         durations = []
         remaining_frames = int(duration_seconds * 30)
         for i, audio_path in enumerate(scene_audio):
@@ -126,10 +163,12 @@ def synthesize_and_render(job_id: str, job_dir: Path, storyboard: dict[str, Any]
         props = {
             'title': storyboard.get('title', 'Video Maker'),
             'description': storyboard.get('description', ''),
+            'aspectRatio': str(storyboard.get('aspectRatio') or '9:16'),
             'scenes': scene_props,
             'sceneDurations': durations,
             'durationInFrames': max(30, int(duration_seconds * 30)),
             'audioFile': 'narration.wav',
+            'images': [path.name for path in image_files],
         }
         props_file = job_dir / 'props.json'
         props_file.write_text(json.dumps(props, ensure_ascii=False), encoding='utf-8')
@@ -246,6 +285,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self) -> None:
         path = urllib.parse.urlparse(self.path).path
+        image_match = re.fullmatch(r'/jobs/([0-9a-f-]{36})/image/(\d+)', path)
+        if image_match:
+            try:
+                job_id = safe_id(image_match.group(1))
+                index = int(image_match.group(2))
+                if index < 1 or index > 999:
+                    raise ValueError('Invalid image index')
+                data = self.read_body(64 * 1024 * 1024)
+                job_dir = JOBS / job_id / 'images'
+                job_dir.mkdir(parents=True, exist_ok=True)
+                (job_dir / f'scene-{index:03d}.png').write_bytes(data)
+                return self.respond(201, {'ok': True})
+            except Exception as error:
+                return self.respond(400, {'error': str(error)[:500]})
         match = re.fullmatch(r'/jobs/([0-9a-f-]{36})/reference', path)
         if not match:
             return self.respond(404, {'error': 'Not found'})

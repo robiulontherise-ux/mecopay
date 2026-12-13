@@ -15,9 +15,13 @@ interface WorkflowParams {
   jobId: string;
 }
 
+type AspectRatio = '9:16' | '16:9';
+
 interface PromptDocument {
   prompt: string;
   createdAt: string;
+  aspectRatio: AspectRatio;
+  referenceKey: string;
 }
 
 interface Scene {
@@ -33,10 +37,13 @@ interface Storyboard {
   description: string;
   hashtags: string[];
   language: string;
+  aspectRatio: AspectRatio;
+  imageKeys?: string[];
   scenes: Scene[];
 }
 
-const MODEL = '@cf/qwen/qwen3-30b-a3b-fp8';
+const SCRIPT_MODEL = '@cf/deepseek-ai/deepseek-v4.1-flash-1017';
+const IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const OUTPUT_PREFIX = 'jobs/';
 const MAX_PROMPT_CHARS = 60_000;
 const PORT = 8080;
@@ -109,6 +116,8 @@ function parseStoryboard(text: string): Storyboard {
     description: String(value.description || '').slice(0, 2000),
     hashtags: Array.isArray(value.hashtags) ? value.hashtags.map(String).slice(0, 30) : [],
     language: String(value.language || 'English'),
+    aspectRatio: value.aspectRatio === '16:9' ? '16:9' : '9:16',
+    imageKeys: [],
     scenes: value.scenes.map((scene: any) => ({
       narration: String(scene.narration || '').slice(0, 8_000),
       visual: String(scene.visual || '').slice(0, 800),
@@ -117,6 +126,28 @@ function parseStoryboard(text: string): Storyboard {
       exaggeration: Math.min(0.8, Math.max(0.2, Number(scene.exaggeration) || 0.5)),
     })).filter((scene: Scene) => scene.narration.trim()),
   };
+}
+
+function validAspectRatio(value: unknown): value is AspectRatio {
+  return value === '9:16' || value === '16:9';
+}
+
+function extensionFor(name: string, fallback = '.bin'): string {
+  const match = /\.[a-z0-9]{1,8}$/i.exec(name);
+  return match ? match[0].toLowerCase() : fallback;
+}
+
+function imageDimensions(aspectRatio: AspectRatio) {
+  return aspectRatio === '9:16' ? { width: 768, height: 1344 } : { width: 1344, height: 768 };
+}
+
+async function imageBytes(value: any): Promise<Uint8Array> {
+  if (value instanceof Uint8Array) return value;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (value?.image instanceof Uint8Array) return value.image;
+  if (value?.response instanceof Uint8Array) return value.response;
+  if (value instanceof ReadableStream) return new Uint8Array(await new Response(value).arrayBuffer());
+  throw new Error('Flux returned an unsupported image response.');
 }
 
 export default {
@@ -132,21 +163,43 @@ export default {
     if (!(await isAuthorized(request, env))) return json({ error: 'Password not accepted.' }, 401, cors);
 
     if (url.pathname === '/jobs' && request.method === 'POST') {
-      let body: any;
-      try { body = await request.json(); } catch { return json({ error: 'Request must be valid JSON.' }, 400, cors); }
-      const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
+      let prompt = '';
+      let aspectRatio: AspectRatio = '9:16';
+      let reference: File | null = null;
+      try {
+        if ((request.headers.get('Content-Type') || '').includes('multipart/form-data')) {
+          const form = await request.formData();
+          prompt = typeof form.get('prompt') === 'string' ? String(form.get('prompt')).trim() : '';
+          const selectedRatio = form.get('aspectRatio');
+          if (validAspectRatio(selectedRatio)) aspectRatio = selectedRatio;
+          const scriptFile = form.get('scriptFile');
+          if (!prompt && scriptFile instanceof File) prompt = (await scriptFile.text()).trim();
+          const uploaded = form.get('reference');
+          if (uploaded instanceof File) reference = uploaded;
+        } else {
+          const body: any = await request.json();
+          prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
+          if (validAspectRatio(body?.aspectRatio)) aspectRatio = body.aspectRatio;
+        }
+      } catch { return json({ error: 'Request must be valid JSON or multipart form data.' }, 400, cors); }
       if (!prompt) return json({ error: 'Enter a topic or script.' }, 400, cors);
       if (prompt.length > MAX_PROMPT_CHARS) return json({ error: `Input is too long (maximum ${MAX_PROMPT_CHARS.toLocaleString()} characters).` }, 413, cors);
+      if (!reference || reference.size <= 0) return json({ error: 'A reference audio or video file is required.' }, 400, cors);
       const jobId = crypto.randomUUID();
       const inputKey = `${OUTPUT_PREFIX}${jobId}/request.json`;
-      const requestData: PromptDocument = { prompt, createdAt: new Date().toISOString() };
+      const referenceKey = `${OUTPUT_PREFIX}${jobId}/reference${extensionFor(reference.name)}`;
+      const requestData: PromptDocument = { prompt, aspectRatio, referenceKey, createdAt: new Date().toISOString() };
       await env.VIDEO_OUTPUTS.put(inputKey, JSON.stringify(requestData), {
         httpMetadata: { contentType: 'application/json; charset=utf-8' },
+      });
+      await env.VIDEO_REFERENCES.put(referenceKey, reference.stream(), {
+        httpMetadata: { contentType: reference.type || 'application/octet-stream' },
       });
       try {
         await env.VIDEO_MAKER_WORKFLOW.create({ id: jobId, params: { jobId } });
       } catch (error) {
         await env.VIDEO_OUTPUTS.delete(inputKey);
+        await env.VIDEO_REFERENCES.delete(referenceKey);
         throw error;
       }
       return json({ id: jobId, status: 'queued' }, 202, cors);
@@ -217,14 +270,15 @@ export class VideoMakerWorkflow extends WorkflowEntrypoint<Env, WorkflowParams> 
 
     const storyboard = await step.do('write-blueprint-aligned-script', async () => {
       const prompt = [
-        'Create a documentary video script and storyboard in the language used by the user. Follow the blueprint strictly.',
-        'For a topic-only request, aim for a complete long-form documentary with approximately 15–30 minutes of spoken narration, subject to the output token limit. For a supplied script, preserve its intent and facts rather than padding it.',
-        'Return only JSON: {"title":"...","description":"...","hashtags":["..."],"language":"...","scenes":[{"narration":"...","visual":"...","emotion":"...","pace":1.0,"exaggeration":0.5}]}.',
+        `Create a documentary video script and storyboard in the language used by the user. Follow the blueprint strictly. The output format is ${input.aspectRatio}.`,
+        input.aspectRatio === '9:16' ? 'For 9:16, use a strong opening hook, short sentences, fast pacing, large mobile captions, and concise vertical visual prompts.' : 'For 16:9, use detailed narration, longer landscape scenes, documentary pacing, and wide visual prompts.',
+        'For a topic-only request, aim for a complete long-form documentary subject to the output token limit. For a supplied script, preserve its intent and facts rather than padding it.',
+        `Return only JSON: {"title":"...","description":"...","hashtags":["..."],"language":"...","aspectRatio":"${input.aspectRatio}","scenes":[{"narration":"...","visual":"...","emotion":"...","pace":1.0,"exaggeration":0.5}]}.`,
         'For every scene provide concise visual-motion instructions, narration, pace (0.75=slow, 1.0=normal, 1.25=fast), and vocal emphasis/exaggeration from 0.2 to 0.8. Do not invent factual claims; mark uncertainty in narration.',
         `BLUEPRINT:\n${blueprint.text}`,
         `TOPIC OR DRAFT SCRIPT:\n${input.prompt}`,
       ].join('\n\n');
-      const result = await this.env.AI.run(MODEL, { prompt, max_tokens: 8_000 });
+      const result = await this.env.AI.run(SCRIPT_MODEL, { prompt, max_tokens: 8_000 });
       const response = typeof (result as any)?.response === 'string' ? (result as any).response : JSON.stringify(result);
       const parsed = parseStoryboard(response);
       await this.env.VIDEO_OUTPUTS.put(`${prefix}storyboard.json`, JSON.stringify(parsed, null, 2), {
@@ -233,11 +287,34 @@ export class VideoMakerWorkflow extends WorkflowEntrypoint<Env, WorkflowParams> 
       return parsed;
     });
 
+    const imageKeys = await step.do('generate-scene-images', async () => {
+      const dimensions = imageDimensions(input.aspectRatio);
+      const keys: string[] = [];
+      for (let index = 0; index < storyboard.scenes.length; index++) {
+        const scene = storyboard.scenes[index];
+        const result = await this.env.AI.run(IMAGE_MODEL, {
+          prompt: `${scene.visual}. Documentary visual, cinematic composition, no text, aspect ratio ${input.aspectRatio}.`,
+          width: dimensions.width,
+          height: dimensions.height,
+        } as any);
+        const key = `${prefix}images/scene-${String(index + 1).padStart(3, '0')}.png`;
+        await this.env.VIDEO_OUTPUTS.put(key, await imageBytes(result), { httpMetadata: { contentType: 'image/png' } });
+        keys.push(key);
+      }
+      return keys;
+    });
+    storyboard.imageKeys = imageKeys;
+    await step.do('save-storyboard-with-images', async () => {
+      await this.env.VIDEO_OUTPUTS.put(`${prefix}storyboard.json`, JSON.stringify(storyboard, null, 2), {
+        httpMetadata: { contentType: 'application/json; charset=utf-8' },
+      });
+      return { count: imageKeys.length };
+    });
+
     const voiceReference = await step.do('find-voice-reference', async () => {
-      const objects = await this.env.VIDEO_REFERENCES.list({ limit: 100 });
-      const object = pickObject(objects.objects, ['.wav', '.mp3', '.m4a', '.mp4', '.mov', '.webm', '.ogg']);
-      if (!object) throw new Error('No supported audio or video voice-reference file was found in the video-references bucket.');
-      return { key: object.key, size: object.size };
+      const object = await this.env.VIDEO_REFERENCES.get(input.referenceKey);
+      if (!object) throw new Error('The requested voice-reference file was not found in the video-references bucket.');
+      return { key: input.referenceKey, size: object.size };
     });
 
     const started = await step.do('start-container-render', async () => {
@@ -249,10 +326,21 @@ export class VideoMakerWorkflow extends WorkflowEntrypoint<Env, WorkflowParams> 
         body: reference.body,
       }));
       if (!upload.ok) throw new Error(`Could not send the R2 voice reference to the renderer (${upload.status}).`);
+      for (let index = 0; index < (storyboard.imageKeys || []).length; index++) {
+        const imageKey = storyboard.imageKeys![index];
+        const image = await this.env.VIDEO_OUTPUTS.get(imageKey);
+        if (!image) throw new Error(`Generated scene image is missing: ${imageKey}`);
+        const imageUpload = await this.renderer(jobId).fetch(new Request(`http://container/jobs/${jobId}/image/${index + 1}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': image.httpMetadata?.contentType || 'image/png', 'Content-Length': String(image.size) },
+          body: image.body,
+        }));
+        if (!imageUpload.ok) throw new Error(`Could not send generated image ${index + 1} to the renderer (${imageUpload.status}).`);
+      }
       const response = await this.renderer(jobId).fetch(new Request(`http://container/jobs/${jobId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ storyboard, voiceReferenceKey: voiceReference.key, outputKey: `${prefix}video.mp4` }),
+        body: JSON.stringify({ storyboard, aspectRatio: input.aspectRatio, voiceReferenceKey: voiceReference.key, outputKey: `${prefix}video.mp4` }),
       }));
       if (!response.ok) throw new Error(`The renderer rejected the job (${response.status}).`);
       return await response.json<any>();
