@@ -21,9 +21,9 @@ RUN arch="$(dpkg --print-architecture)" \
 WORKDIR /app
 COPY requirements.txt /app/requirements.txt
 RUN pip install --upgrade pip \
-    && pip install --index-url https://download.pytorch.org/whl/cpu \
-      torch==2.6.0+cpu torchaudio==2.6.0+cpu \
-    && pip install -r /app/requirements.txt
+      && pip install --index-url https://download.pytorch.org/whl/cpu \
+      torch==2.6.0+cpu torchaudio==2.6.0 \
+      && pip install -r /app/requirements.txt
 
 COPY renderer/package.json renderer/package-lock.json /app/renderer/
 RUN cd /app/renderer && npm ci --no-audit --no-fund
