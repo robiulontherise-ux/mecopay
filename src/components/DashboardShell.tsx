@@ -1610,7 +1610,8 @@ export default function DashboardShell() {
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-green-500/20 text-green-400 border border-green-500/20">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold border ${brand.status === 'processing' ? 'bg-amber-500/20 text-amber-300 border-amber-500/20' : brand.status === 'failed' ? 'bg-red-500/20 text-red-300 border-red-500/20' : 'bg-green-500/20 text-green-400 border-green-500/20'}`}>
+                          {brand.status === 'processing' && <Clock className="w-3.5 h-3.5 animate-spin" />}
                           {brand.status === 'processing' ? 'Processing' : brand.status === 'failed' ? 'Failed' : 'Completed'}
                         </span>
                       </td>
@@ -4117,7 +4118,7 @@ export default function DashboardShell() {
             <div className="flex justify-between items-center p-5 border-b border-slate-700/50 bg-[#1a2234] rounded-t-xl sticky top-0 z-10">
               <h2 className="text-xl font-bold text-white flex items-center gap-2">
                 <Save className="w-5 h-5 text-blue-400" />
-                Add a New Brand
+                {editingBrandId ? 'Update Brand' : 'Add a New Brand'}
               </h2>
               <button onClick={() => setShowBrandModal(false)} className="text-slate-400 hover:text-white transition-colors">
                 <X className="w-6 h-6" />
@@ -4404,13 +4405,14 @@ export default function DashboardShell() {
             
             <div className="p-4 border-t border-slate-700/50 bg-[#1a2234] rounded-b-xl flex justify-end gap-3 sticky bottom-0">
               <button 
+                disabled={hasBrandOperation}
                 onClick={() => setShowBrandModal(false)}
-                className="px-5 py-2.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md text-sm font-bold transition-colors"
+                className="px-5 py-2.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
-              <button onClick={handleSaveBrand} className="px-5 py-2.5 bg-blue-500 hover:bg-blue-400 text-white rounded-md text-sm font-bold flex items-center gap-2 transition-colors shadow-sm">
-                <Save className="w-4 h-4" /> Save Brand
+              <button disabled={hasBrandOperation} onClick={handleSaveBrand} className="px-5 py-2.5 bg-blue-500 hover:bg-blue-400 text-white rounded-md text-sm font-bold flex items-center gap-2 transition-colors shadow-sm disabled:cursor-not-allowed disabled:opacity-50">
+                {hasBrandOperation ? <Clock className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {editingBrandId ? 'Update Brand' : 'Save Brand'}
               </button>
             </div>
           </div>

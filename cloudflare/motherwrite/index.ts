@@ -111,6 +111,16 @@ function validateImage(file: File | null, field: ImageField) {
 }
 function safePart(value: string) { return value.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80); }
 function extension(type: string) { return type === 'image/png' ? 'png' : type === 'image/jpeg' ? 'jpg' : 'webp'; }
+function isUuid(value: string) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value); }
+function validateBrandValues(values: Record<string, any>) {
+  const name = String(values.name || '').trim();
+  if (!name || name.length > 160) throw new Error('NAME_REQUIRED');
+  for (const field of ['website_url', 'logo_url', 'logo_ref', 'support_email', 'support_phone', 'whatsapp_number', 'whatsapp_username', 'support_page_url', 'facebook_page_url', 'telegram_number', 'telegram_username']) {
+    if (values[field] != null && String(values[field]).length > 2048) throw new Error('BRAND_FIELD_TOO_LONG');
+  }
+  if (values.redirect_links != null && (typeof values.redirect_links !== 'object' || Array.isArray(values.redirect_links))) throw new Error('REDIRECT_SETTINGS_INVALID');
+  return name;
+}
 function parseSubject(sub: string) {
   const [provider, ...rest] = sub.split(':');
   const accountId = rest.join(':');
@@ -415,8 +425,7 @@ async function createBrand(request: Request, env: Env, claims: Claims) {
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
   const identity = await brandIdentity(sql, claims);
   const { values, logo } = await readBrandPayload(request);
-  const name = String(values.name || '').trim();
-  if (!name || name.length > 160) throw new Error('NAME_REQUIRED');
+  const name = validateBrandValues(values);
   const uploaded = await uploadBrandLogo(env, identity.userId, null, values, logo);
   const apiKey = `mp_live_${randomToken(32)}`;
   const webhookSecret = `whsec_${randomToken(32)}`;
@@ -448,6 +457,8 @@ async function updateBrand(request: Request, env: Env, claims: Claims, brandId: 
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
   const identity = await brandIdentity(sql, claims);
   const { values, logo } = await readBrandPayload(request);
+  if (!isUuid(brandId)) throw new Error('INVALID_BRAND_ID');
+  validateBrandValues(values);
   const oldLogo = typeof values.logo_ref === 'string' ? values.logo_ref : null;
   const oldKey = oldLogo?.startsWith('r2://') ? oldLogo.slice(5) : null;
   const expectedPrefix = `brands/${safePart(identity.userId)}/${safePart(brandId)}/`;
@@ -512,9 +523,9 @@ export default {
     catch (error) { return json({ error: error instanceof Error ? error.message : 'UNAUTHORIZED' }, 401, headers); }
     try {
       if (url.pathname.endsWith('/media') && request.method === 'GET') return await media(env, claims, request);
-      if (url.pathname === '/api/mother-write/brands' && request.method === 'POST') return json({ ok: true, brand: await createBrand(request, env, claims) }, 201, headers);
+      if (url.pathname === '/api/mother-write/brands' && request.method === 'POST') return json({ ok: true, queued: false, operation: 'create', brand: await createBrand(request, env, claims) }, 201, headers);
       const brandMatch = url.pathname.match(/^\/api\/mother-write\/brands\/([^/]+)$/);
-      if (brandMatch && request.method === 'PATCH') return json({ ok: true, brand: await updateBrand(request, env, claims, decodeURIComponent(brandMatch[1])) }, 200, headers);
+      if (brandMatch && request.method === 'PATCH') return json({ ok: true, queued: false, operation: 'update', brand: await updateBrand(request, env, claims, decodeURIComponent(brandMatch[1])) }, 200, headers);
       if (brandMatch && request.method === 'DELETE') return json(await deleteBrand(request, env, claims, decodeURIComponent(brandMatch[1])), 200, headers);
       if (url.pathname === '/api/mother-write' && request.method === 'POST') {
         const result = await saveProfile(request, env, claims);
