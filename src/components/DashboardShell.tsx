@@ -633,13 +633,15 @@ export default function DashboardShell() {
   }, [user]);
 
   const findFinalBrand = async (brandId: string | null, name: string): Promise<Brand | null> => {
-    for (let attempt = 0; attempt < 6; attempt += 1) {
+    // Queue consumers may wait up to five seconds before a batch is delivered;
+    // allow additional time for consumer execution and Read Worker visibility.
+    for (let attempt = 0; attempt < 20; attempt += 1) {
       const finalBrands = await readBrands();
       const match = brandId
         ? finalBrands.find((brand) => String(brand.id) === String(brandId))
         : finalBrands.find((brand) => brand.name === name);
       if (match) return match;
-      await new Promise((resolve) => window.setTimeout(resolve, 500));
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
     }
     return null;
   };
