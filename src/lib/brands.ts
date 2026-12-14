@@ -20,6 +20,7 @@ export type Brand = {
   international_api?: boolean | null;
   redirect_links?: Record<string, unknown> | null;
   created_at?: string | null;
+  version?: number;
 };
 
 export type BrandWriteSnapshot = Omit<Brand, 'id'> & {
@@ -29,6 +30,7 @@ export type BrandWriteSnapshot = Omit<Brand, 'id'> & {
 export type BrandWriteResponse = {
   ok?: boolean;
   queued?: boolean;
+  target_version: number;
   brand: BrandWriteSnapshot;
 };
 
@@ -52,14 +54,26 @@ function toFormData(input: BrandInput) {
   return form;
 }
 
-export async function readBrands(): Promise<Brand[]> {
-  const response = await fetch('/api/mother-read/brands', {
+export async function readBrands(fresh = false): Promise<Brand[]> {
+  const response = await fetch(`/api/mother-read/brands${fresh ? '?fresh=1' : ''}`, {
     credentials: 'include',
     cache: 'no-store',
     headers: { Accept: 'application/json' }
   });
   const body = await parseResponse<{ brands?: Brand[] }>(response);
   return Array.isArray(body.brands) ? body.brands : [];
+}
+
+export async function readBrandNameConflict(name: string, excludeBrandId?: string): Promise<boolean> {
+  const query = new URLSearchParams({ name });
+  if (excludeBrandId) query.set('exclude_id', excludeBrandId);
+  const response = await fetch(`/api/mother-read/brands?${query.toString()}`, {
+    credentials: 'include',
+    cache: 'no-store',
+    headers: { Accept: 'application/json' }
+  });
+  const body = await parseResponse<{ conflict?: boolean }>(response);
+  return body.conflict === true;
 }
 
 export async function readBrandCredentials(brandId: string): Promise<Pick<Brand, 'id' | 'api_key' | 'webhook_secret'>> {

@@ -1,0 +1,712 @@
+name = "brandcreatupdateconjumer"
+main = "index.ts"
+compatibility_date = "2026-12-10"
+compatibility_flags = ["nodejs_compat"]
+
+[[hyperdrive]]
+binding = "brandcreatupdate"
+id = "286d491511ff4d50ac0c15bce0643567"
+
+[[r2_buckets]]
+binding = "BRAND_MEDIA"
+bucket_name = "mecopay-brand-media"
+
+[[queues.consumers]]
+queue = "brand-create-update-00"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-01"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-02"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-03"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-04"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-05"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-06"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-07"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-08"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-09"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-10"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-11"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-12"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-13"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-14"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-15"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-16"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-17"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-18"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-19"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-20"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-21"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-22"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-23"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-24"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-25"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-26"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-27"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-28"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-29"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-30"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-31"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-32"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-33"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-34"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-35"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-36"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-37"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-38"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-39"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-40"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-41"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-42"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-43"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-44"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-45"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-46"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-47"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-48"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-49"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-50"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-51"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-52"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-53"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-54"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-55"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-56"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-57"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-58"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-59"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-60"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-61"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-62"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-63"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-64"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-65"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-66"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-67"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-68"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-69"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-70"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-71"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-72"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-73"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-74"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-75"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-76"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-77"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-78"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-79"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-80"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-81"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-82"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-83"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-84"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-85"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-86"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-87"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-88"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-89"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-90"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-91"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-92"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-93"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-94"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-95"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-96"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-97"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-98"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5
+
+[[queues.consumers]]
+queue = "brand-create-update-99"
+max_batch_size = 90
+max_batch_timeout = 5
+max_retries = 3
+max_concurrency = 5

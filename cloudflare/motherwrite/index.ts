@@ -423,7 +423,7 @@ async function readBrandPayload(request: Request) {
   if (contentType.includes('multipart/form-data')) {
     const form = await request.formData();
     const values: Record<string, any> = {};
-    for (const key of ['name', 'website_url', 'logo_url', 'logo_ref', 'support_email', 'support_phone', 'whatsapp_number', 'whatsapp_username', 'support_page_url', 'facebook_page_url', 'telegram_number', 'telegram_username', 'personal_api', 'merchant_api', 'international_api', 'redirect_links']) values[key] = parseMaybe(form.get(key));
+    for (const key of ['name', 'website_url', 'logo_url', 'logo_ref', 'support_email', 'support_phone', 'whatsapp_number', 'whatsapp_username', 'support_page_url', 'facebook_page_url', 'telegram_number', 'telegram_username', 'personal_api', 'merchant_api', 'international_api', 'redirect_links', 'version']) values[key] = parseMaybe(form.get(key));
     const logo = form.get('logo');
     return { values, logo: logo && typeof logo !== 'string' ? logo as File : null };
   }
@@ -463,8 +463,9 @@ async function createBrand(request: Request, env: Env, claims: Claims) {
   const webhookSecret = `whsec_${randomToken(32)}`;
   const { queue, queueIndex } = await chooseBrandQueue(env, userId);
   const queuedValues = brandQueueValues(values, uploaded.url || uploaded.ref || null);
-  await queue.send({ operation: 'create', action: 'create', user_id: userId, brand_id: null, api_key: apiKey, webhook_secret: webhookSecret, ...queuedValues });
-  return { id: null, user_id: userId, ...queuedValues, api_key: apiKey, webhook_secret: webhookSecret, queue_index: queueIndex };
+  const brand = { user_id: userId, ...queuedValues, api_key: apiKey, webhook_secret: webhookSecret, version: 1 };
+  await queue.send({ version: 1, event_id: crypto.randomUUID(), type: 'brand.create', operation: 'create', action: 'create', user_id: userId, brand_id: null, brand });
+  return { id: null, ...brand, target_version: 1, queue_index: queueIndex };
 }
 
 function dataUrlOrNull(value: any) { return typeof value === 'string' && !value.startsWith('data:') ? value : null; }
@@ -475,6 +476,9 @@ async function updateBrand(request: Request, env: Env, claims: Claims, brandId: 
   const { values, logo } = await readBrandPayload(request);
   if (!isUuid(brandId)) throw new Error('INVALID_BRAND_ID');
   validateBrandValues(values);
+  const currentVersion = Number(values.version);
+  if (!Number.isSafeInteger(currentVersion) || currentVersion < 1) throw new Error('INVALID_BRAND_VERSION');
+  const targetVersion = currentVersion + 1;
   const oldLogo = typeof values.logo_ref === 'string' ? values.logo_ref : null;
   const oldKey = oldLogo?.startsWith('r2://') ? oldLogo.slice(5) : null;
   const expectedPrefix = `brands/${safePart(userId)}/${safePart(brandId)}/`;
@@ -485,8 +489,9 @@ async function updateBrand(request: Request, env: Env, claims: Claims, brandId: 
   const nextLogo = uploaded.key ? (uploaded.url || uploaded.ref) : (hasNewLogo ? null : (dataUrlOrNull(values.logo_url) || oldLogo));
   const { queue, queueIndex } = await chooseBrandQueue(env, userId);
   const queuedValues = brandQueueValues(values, nextLogo);
-  await queue.send({ operation: 'update', action: 'update', user_id: userId, brand_id: brandId, ...queuedValues });
-  return { id: brandId, user_id: userId, ...queuedValues, queue_index: queueIndex };
+  const brand = { id: brandId, user_id: userId, ...queuedValues, version: targetVersion };
+  await queue.send({ version: 1, event_id: crypto.randomUUID(), type: 'brand.update', operation: 'update', action: 'update', user_id: userId, brand_id: brandId, expected_version: currentVersion, previous_logo_url: oldLogo, brand });
+  return { ...brand, target_version: targetVersion, queue_index: queueIndex };
 }
 
 async function deleteBrand(request: Request, env: Env, claims: Claims, brandId: string) {
@@ -519,9 +524,15 @@ export default {
     catch (error) { return json({ error: error instanceof Error ? error.message : 'UNAUTHORIZED' }, 401, headers); }
     try {
       if (url.pathname.endsWith('/media') && request.method === 'GET') return await media(env, claims, request);
-      if (url.pathname === '/api/mother-write/brands' && request.method === 'POST') return json({ ok: true, queued: true, operation: 'create', brand: await createBrand(request, env, claims) }, 202, headers);
+      if (url.pathname === '/api/mother-write/brands' && request.method === 'POST') {
+        const brand = await createBrand(request, env, claims);
+        return json({ ok: true, queued: true, operation: 'create', target_version: brand.target_version, brand }, 202, headers);
+      }
       const brandMatch = url.pathname.match(/^\/api\/mother-write\/brands\/([^/]+)$/);
-      if (brandMatch && request.method === 'PATCH') return json({ ok: true, queued: true, operation: 'update', brand: await updateBrand(request, env, claims, decodeURIComponent(brandMatch[1])) }, 202, headers);
+      if (brandMatch && request.method === 'PATCH') {
+        const brand = await updateBrand(request, env, claims, decodeURIComponent(brandMatch[1]));
+        return json({ ok: true, queued: true, operation: 'update', target_version: brand.target_version, brand }, 202, headers);
+      }
       if (brandMatch && request.method === 'DELETE') return json(await deleteBrand(request, env, claims, decodeURIComponent(brandMatch[1])), 200, headers);
       if (url.pathname === '/api/mother-write' && request.method === 'POST') {
         const result = await saveProfile(request, env, claims);
