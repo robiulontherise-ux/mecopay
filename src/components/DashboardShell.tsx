@@ -38,7 +38,7 @@ import { getFeatureCopy, getHeroChunks, getSectionCopy, getTickerCopy } from '..
 import { useLocale } from '../lib/LocaleContext';
 import { getProfileCopy } from '../lib/profileLocalization';
 import { motherWriteMedia, motherWriteProfile, dataUrlToBlob } from '../lib/motherWrite';
-import { readBrands, createBrand, updateBrand, deleteBrand, type Brand, type BrandWriteSnapshot } from '../lib/brands';
+import { readBrands, readBrandNameConflict, createBrand, updateBrand, deleteBrand, type Brand, type BrandWriteSnapshot } from '../lib/brands';
 import { ASIA_COUNTRIES, AFRICA_COUNTRIES } from '../lib/countries';
 import { PHONE_COUNTRIES } from '../lib/phoneCountries';
 
@@ -632,16 +632,15 @@ export default function DashboardShell() {
     fetchWebhooks();
   }, [user]);
 
-  const findFinalBrand = async (brandId: string | null, name: string): Promise<Brand | null> => {
-    // Queue consumers may wait up to five seconds before a batch is delivered;
-    // allow additional time for consumer execution and Read Worker visibility.
-    for (let attempt = 0; attempt < 20; attempt += 1) {
-      const finalBrands = await readBrands();
+  const findFinalBrand = async (brandId: string | null, name: string, targetVersion: number): Promise<Brand | null> => {
+    // Poll only during a queued Brand create/update; require the exact target version.
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const finalBrands = await readBrands(true);
       const match = brandId
-        ? finalBrands.find((brand) => String(brand.id) === String(brandId))
-        : finalBrands.find((brand) => brand.name === name);
+        ? finalBrands.find((brand) => String(brand.id) === String(brandId) && Number(brand.version) === targetVersion)
+        : finalBrands.find((brand) => brand.name.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase() && Number(brand.version) === targetVersion);
       if (match) return match;
-      await new Promise((resolve) => window.setTimeout(resolve, 1000));
+      await new Promise((resolve) => window.setTimeout(resolve, 2000));
     }
     return null;
   };
@@ -713,9 +712,22 @@ export default function DashboardShell() {
 
     const existingBrand = editingBrandId ? brands.find((brand) => brand.id === editingBrandId) : null;
     const existingRedirectLinks = existingBrand?.redirect_links || {};
+    let duplicate: boolean;
+    try {
+      duplicate = await readBrandNameConflict(brandForm.name.trim(), editingBrandId ? String(editingBrandId) : undefined);
+    } catch (error) {
+      console.error('Could not verify Brand name against MotherRead:', error);
+      showToast('Could not verify Brand name. Please try again.', 'error');
+      return;
+    }
+    if (duplicate) {
+      showToast('A Brand with this name already exists for this client.', 'error');
+      return;
+    }
     const nullableText = (value: string) => value.trim() || null;
     const dbPayload = {
       name: brandForm.name.trim(),
+      version: existingBrand?.version,
       website_url: brandForm.website_url,
       logo_url: brandForm.logo_url,
       logo_ref: existingBrand?.logo_ref || null,
@@ -749,6 +761,7 @@ export default function DashboardShell() {
     const pendingBrand: DashboardBrand = {
       ...(existingBrand || {}),
       ...dbPayload,
+      version: existingBrand ? Number(existingBrand.version || 1) + 1 : 1,
       id: operationId,
       user_id: user?.id || existingBrand?.user_id || null,
       status: 'processing',
@@ -764,10 +777,7 @@ export default function DashboardShell() {
       const response = operationId
         ? await updateBrand(operationId, dbPayload as any)
         : await createBrand(dbPayload as any);
-      const snapshot: BrandWriteSnapshot = response.brand;
-      const finalBrand = snapshot.id
-        ? await findFinalBrand(String(snapshot.id), dbPayload.name)
-        : await findFinalBrand(operationId, dbPayload.name);
+      const finalBrand = await findFinalBrand(operationId, dbPayload.name, response.target_version);
       if (!finalBrand) throw new Error('BRAND_READ_AFTER_WRITE_TIMEOUT');
       setBrands((prev) => operationId
         ? prev.map((brand) => String(brand.id) === operationId ? { ...finalBrand, status: 'completed' as const } : brand)

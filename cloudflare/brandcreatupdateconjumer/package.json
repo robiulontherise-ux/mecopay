@@ -1,0 +1,8 @@
+{
+  "name": "mecopay-brand-consumer",
+  "private": true,
+  "type": "module",
+  "scripts": { "check": "tsc --noEmit", "deploy": "wrangler deploy" },
+  "dependencies": { "@neondatabase/serverless": "^1.0.1" },
+  "devDependencies": { "@cloudflare/workers-types": "^4.20251210.0", "typescript": "^5.7.2", "wrangler": "^4.50.0" }
+}

@@ -143,7 +143,7 @@ const BRAND_COLUMNS = `id, user_id, name, website_url, logo_url,
   support_email, support_phone, whatsapp_number, whatsapp_username,
   support_page_url, facebook_page_url, telegram_number, telegram_username,
   personal_api, merchant_api, international_api, redirect_links,
-  created_at`;
+  version, created_at`;
 
 function publicBrand(row: any, env: Env) {
   const storedLogo = row.logo_url ? String(row.logo_url) : null;
@@ -196,7 +196,18 @@ export async function refreshBrandCache(userId: string, env: Env) {
 async function brands(request: Request, env: Env, claims: Claims) {
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
   const identity = await brandIdentity(sql, claims);
-  const cached = await caches.default.match(brandCacheKey(identity.userId));
+  const url = new URL(request.url);
+  const fresh = url.searchParams.get('fresh') === '1';
+  const name = url.searchParams.get('name');
+  if (name !== null) {
+    const excludeId = url.searchParams.get('exclude_id');
+    const conflicts = await sql.unsafe(`select 1 from mecopay_heart.brands
+      where user_id = $1 and lower(trim(name)) = lower(trim($2))
+        and ($3::text is null or id::text <> $3)
+      limit 1`, [identity.userId, name, excludeId]);
+    return json({ conflict: conflicts.length > 0 }, 200, originHeaders(request, env));
+  }
+  const cached = fresh ? null : await caches.default.match(brandCacheKey(identity.userId));
   if (cached) {
     const headers = new Headers(originHeaders(request, env));
     headers.set('content-type', 'application/json; charset=utf-8');
