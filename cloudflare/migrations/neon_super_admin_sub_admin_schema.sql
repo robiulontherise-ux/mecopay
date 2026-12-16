@@ -29,13 +29,13 @@ CREATE TABLE IF NOT EXISTS mecopay_heart.admin_permission_catalog (
 -- Permissions granted to a profile by a Super Admin.
 CREATE TABLE IF NOT EXISTS mecopay_heart.profile_admin_permissions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  profile_id uuid NOT NULL REFERENCES mecopay_heart.profiles(id) ON DELETE CASCADE,
+  profile_id text NOT NULL REFERENCES mecopay_heart.profiles(id) ON DELETE CASCADE,
   permission_id uuid NOT NULL REFERENCES mecopay_heart.admin_permission_catalog(id) ON DELETE RESTRICT,
   status text NOT NULL DEFAULT 'active'
     CHECK (status IN ('active', 'revoked')),
-  granted_by uuid NOT NULL REFERENCES mecopay_heart.profiles(id) ON DELETE RESTRICT,
+  granted_by text NOT NULL REFERENCES mecopay_heart.profiles(id) ON DELETE RESTRICT,
   granted_at timestamptz NOT NULL DEFAULT now(),
-  revoked_by uuid REFERENCES mecopay_heart.profiles(id) ON DELETE RESTRICT,
+  revoked_by text REFERENCES mecopay_heart.profiles(id) ON DELETE RESTRICT,
   revoked_at timestamptz,
   expires_at timestamptz,
   UNIQUE (profile_id, permission_id)
@@ -44,8 +44,8 @@ CREATE TABLE IF NOT EXISTS mecopay_heart.profile_admin_permissions (
 -- Immutable-style audit trail for delegation changes.
 CREATE TABLE IF NOT EXISTS mecopay_heart.admin_permission_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  actor_profile_id uuid NOT NULL REFERENCES mecopay_heart.profiles(id) ON DELETE RESTRICT,
-  target_profile_id uuid NOT NULL REFERENCES mecopay_heart.profiles(id) ON DELETE RESTRICT,
+  actor_profile_id text NOT NULL REFERENCES mecopay_heart.profiles(id) ON DELETE RESTRICT,
+  target_profile_id text NOT NULL REFERENCES mecopay_heart.profiles(id) ON DELETE RESTRICT,
   permission_key text,
   action text NOT NULL
     CHECK (action IN (
