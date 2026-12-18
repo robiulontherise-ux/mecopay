@@ -1,4 +1,5 @@
 import { neon } from '@neondatabase/serverless';
+import { PHONE_COUNTRIES } from '../../src/lib/phoneCountries';
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -19,6 +20,7 @@ const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const IMAGE_FIELDS = ['nid_front', 'nid_back', 'selfie', 'profile_image'] as const;
 const KYC_IMAGE_FIELDS = ['nid_front', 'nid_back', 'selfie'] as const;
 const PHONE_TYPES = ['whatsapp', 'telegram', 'both'];
+const NATIONALITY_NAMES = new Set(PHONE_COUNTRIES.map(country => country.name));
 const AUTH_JWT_KID = 'authworker-es256-1';
 const GATE_SHARD_COUNT = 10;
 const AUTH_JWT_PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
@@ -28,6 +30,7 @@ llaQbGmGcXZNqIkLJyYNqEPkWCy6RJULJXjZMUNDQVuRtbNbDF1szdItKA==
 type ImageField = typeof IMAGE_FIELDS[number];
 type Profile = Record<string, unknown> & {
   id: string; name?: string | null; email?: string | null; phone?: string | null; phone_type?: string | null;
+  nationality?: string | null;
   nid_front_key?: string | null; nid_back_key?: string | null; selfie_key?: string | null;
   profile_image_key?: string | null; nid_number?: string | null;
   verification_status?: string | null; rejection_reason?: string | null;
@@ -134,6 +137,7 @@ function safeProfile(profile: Profile | null) {
   if (!profile) return null;
   return {
     name: profile.name ?? null,
+    nationality: profile.nationality ?? null,
     phone: profile.phone ?? null,
     phone_type: profile.phone_type ?? null,
     profile_image_key: profile.profile_image_key ?? null,
@@ -157,7 +161,7 @@ async function refreshProfileCache(userId: string, profile: Profile) {
 async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identity> {
   const { provider, accountId } = parseSubject(claims.sub);
   const rows = await sql`select u.id as user_id, u.email as user_email,
-      p.id as profile_id, p.name as name, p.email as email, p.phone as phone, p.phone_type as phone_type,
+      p.id as profile_id, p.name as name, p.email as email, p.phone as phone, p.phone_type as phone_type, p.nationality as nationality,
       p.verification_status as verification_status, p.rejection_reason as rejection_reason,
       p.nid_number as nid_number, p.nid_front_key as nid_front_key, p.nid_back_key as nid_back_key,
       p.selfie_key as selfie_key, p.profile_image_key as profile_image_key
@@ -168,7 +172,7 @@ async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identit
   if (!rows[0]?.user_id) throw new Error('IDENTITY_MAPPING_NOT_FOUND');
   const row = rows[0];
   const profile: Profile | null = row.profile_id ? {
-    id: String(row.profile_id), name: row.name, email: row.email, phone: row.phone, phone_type: row.phone_type,
+    id: String(row.profile_id), name: row.name, email: row.email, phone: row.phone, phone_type: row.phone_type, nationality: row.nationality,
     verification_status: row.verification_status, rejection_reason: row.rejection_reason, nid_number: row.nid_number,
     nid_front_key: row.nid_front_key, nid_back_key: row.nid_back_key, selfie_key: row.selfie_key,
     profile_image_key: row.profile_image_key
@@ -176,29 +180,10 @@ async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identit
   return { userId: String(row.user_id), email: row.user_email || null, profile };
 }
 
-async function readProfileByClientId(sql: Sql, clientId: string): Promise<Identity> {
-  const rows = await sql`select u.id as user_id, u.email as user_email,
-      p.id as profile_id, p.name as name, p.email as email, p.phone as phone, p.phone_type as phone_type,
-      p.verification_status as verification_status, p.rejection_reason as rejection_reason,
-      p.nid_number as nid_number, p.nid_front_key as nid_front_key, p.nid_back_key as nid_back_key,
-      p.selfie_key as selfie_key, p.profile_image_key as profile_image_key
-    from mecopay_heart.profiles p
-    join mecopay_auth."user" u on u.id = p.id
-    where p.id = ${clientId} limit 1`;
-  if (!rows[0]?.user_id || !rows[0]?.profile_id) throw new Error('IDENTITY_MAPPING_NOT_FOUND');
-  const row = rows[0];
-  const profile: Profile = {
-    id: String(row.profile_id), name: row.name, email: row.email, phone: row.phone, phone_type: row.phone_type,
-    verification_status: row.verification_status, rejection_reason: row.rejection_reason, nid_number: row.nid_number,
-    nid_front_key: row.nid_front_key, nid_back_key: row.nid_back_key, selfie_key: row.selfie_key,
-    profile_image_key: row.profile_image_key
-  };
-  return { userId: String(row.user_id), email: row.user_email || row.email || null, profile };
-}
-
 async function saveProfile(request: Request, env: Env, claims: Claims) {
   const form = await request.formData();
   const name = text(form, 'name');
+  const nationality = text(form, 'nationality');
   const phone = normalizePhone(text(form, 'phone'));
   const phoneType = text(form, 'phone_type');
   const nidNumber = text(form, 'nid_number');
@@ -206,52 +191,36 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
 
   const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
   const claimedClientId = typeof claims.client_id === 'string' ? claims.client_id.trim() : '';
-  const identity = claimedClientId
-    ? await readProfileByClientId(sql, claimedClientId)
-    : await readIdentityAndProfile(sql, claims);
-  const existing = identity.profile;
-  if (profileImageRef && profileImageRef !== String(existing?.profile_image_key || '')) throw new Error('PROFILE_IMAGE_REFERENCE_MISMATCH');
+  const isUpdate = Boolean(claimedClientId);
 
-  // A profile the user already submitted has a complete immutable KYC set.
-  const kycSubmitted = Boolean(existing && existing.nid_number && existing.nid_front_key && existing.nid_back_key && existing.selfie_key);
-
-  if (!kycSubmitted) {
+  if (!isUpdate) {
     if (!name || name.length > 160) throw new Error('NAME_REQUIRED');
+    if (!NATIONALITY_NAMES.has(nationality)) throw new Error('NATIONALITY_INVALID');
     if (!/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error('PHONE_COUNTRY_CODE_REQUIRED');
     if (!PHONE_TYPES.includes(phoneType)) throw new Error('PHONE_TYPE_INVALID');
     if (!/^\d{6,20}$/.test(nidNumber.replace(/ /g, ''))) throw new Error('NID_NUMBER_INVALID');
   } else {
-    if (name && name.length > 160) throw new Error('NAME_INVALID');
+    if (!NATIONALITY_NAMES.has(nationality)) throw new Error('NATIONALITY_INVALID');
     if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error('PHONE_INVALID');
     if (phoneType && !PHONE_TYPES.includes(phoneType)) throw new Error('PHONE_TYPE_INVALID');
-    if (nidNumber && nidNumber.replace(/ /g, '') !== String(existing?.nid_number || '')) throw new Error('NID_LOCKED');
   }
 
   const files = Object.fromEntries(IMAGE_FIELDS.map(field => [field, image(form, field)])) as Record<ImageField, File | null>;
   for (const field of IMAGE_FIELDS) validateImage(files[field], field);
 
-  if (!kycSubmitted) {
+  if (!isUpdate) {
     if (!files.profile_image) throw new Error('PROFILE_IMAGE_REQUIRED');
     for (const field of KYC_IMAGE_FIELDS) if (!files[field]) throw new Error(`${field.toUpperCase()}_REQUIRED`);
   } else {
-    // KYC documents are immutable for clients once submitted.
-    for (const field of KYC_IMAGE_FIELDS) {
-      if (files[field] && existing?.[`${field}_key`]) throw new Error('KYC_LOCKED');
-    }
+    for (const field of KYC_IMAGE_FIELDS) if (files[field]) throw new Error('KYC_LOCKED');
   }
-
-  const effectiveNid = nidNumber.replace(/ /g, '') || existing?.nid_number || null;
 
   const { provider, accountId } = parseSubject(claims.sub);
   const keys: Partial<Record<ImageField, string>> = {};
   const uploaded: string[] = [];
   let committed = false;
+  let oldProfileImage: string | null = null;
   try {
-    const oldProfileImage = existing?.profile_image_key ? String(existing.profile_image_key) : null;
-    if (files.profile_image && oldProfileImage) {
-      await env.KYC_BUCKET.delete(oldProfileImage);
-    }
-
     for (const field of IMAGE_FIELDS) {
       const file = files[field];
       if (!file) continue;
@@ -263,43 +232,92 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
 
     if (claims.exp <= Math.floor(Date.now() / 1000)) throw new Error('TOKEN_EXPIRED');
 
-    const rows = await sql`insert into mecopay_heart.profiles
-        (id, name, email, phone, phone_type, nid_number,
-         nid_front_key, nid_back_key, selfie_key, profile_image_key,
-         verification_status, rejection_reason, updated_at)
-      values
-        (${identity.userId}, ${name || existing?.name || null}, ${identity.email},
-         ${phone || existing?.phone || null}, ${phoneType || existing?.phone_type || null},
-         ${effectiveNid},
-         ${keys.nid_front || existing?.nid_front_key || null},
-         ${keys.nid_back || existing?.nid_back_key || null},
-         ${keys.selfie || existing?.selfie_key || null},
-         ${keys.profile_image || existing?.profile_image_key || null},
-         'under_review', null, now())
-      on conflict (id) do update set
-        name = excluded.name,
-        email = excluded.email,
-        phone = excluded.phone,
-        phone_type = excluded.phone_type,
-        nid_number = excluded.nid_number,
-        nid_front_key = coalesce(mecopay_heart.profiles.nid_front_key, excluded.nid_front_key),
-        nid_back_key = coalesce(mecopay_heart.profiles.nid_back_key, excluded.nid_back_key),
-        selfie_key = coalesce(mecopay_heart.profiles.selfie_key, excluded.selfie_key),
-        profile_image_key = coalesce(excluded.profile_image_key, mecopay_heart.profiles.profile_image_key),
-        verification_status = case when mecopay_heart.profiles.verification_status = 'verified' then 'verified' else 'under_review' end,
-        rejection_reason = null,
-        updated_at = now()
-      returning id, name, email, phone, phone_type, verification_status, rejection_reason,
-        nid_number, nid_front_key, nid_back_key, selfie_key, profile_image_key`;
-    if (!rows[0]?.id) throw new Error('MOTHER_WRITE_FAILED');
+    const rows = isUpdate
+      ? await sql`with old_profile as materialized (
+          select p.profile_image_key
+          from mecopay_heart.profiles p
+          where p.id = ${claimedClientId}
+        ), updated as (
+          update mecopay_heart.profiles p
+          set phone = coalesce(nullif(${phone}, ''), p.phone),
+              phone_type = coalesce(nullif(${phoneType}, ''), p.phone_type),
+              nationality = coalesce(p.nationality, nullif(${nationality}, '')),
+              profile_image_key = coalesce(${keys.profile_image || null}, p.profile_image_key),
+              verification_status = case when p.verification_status = 'verified' then 'verified' else 'under_review' end,
+              rejection_reason = null,
+              updated_at = now()
+          from old_profile
+          where p.id = ${claimedClientId}
+            and (${profileImageRef} = '' or ${profileImageRef} = old_profile.profile_image_key)
+          returning p.id, p.name, p.email, p.phone, p.phone_type, p.nationality,
+            p.verification_status, p.rejection_reason, p.nid_number,
+            p.nid_front_key, p.nid_back_key, p.selfie_key, p.profile_image_key,
+            old_profile.profile_image_key as prior_profile_image_key
+        )
+        select updated.*,
+          (updated.id is null and ${profileImageRef} <> '' and ${profileImageRef} is distinct from old_profile.profile_image_key) as profile_image_reference_mismatch
+        from old_profile left join updated on true`
+      : await sql`with account_identity as materialized (
+          select u.id as user_id, u.email as user_email,
+            p.name as existing_name, p.email as existing_email, p.phone as existing_phone,
+            p.phone_type as existing_phone_type, p.nationality as existing_nationality,
+            p.nid_number as existing_nid_number, p.nid_front_key as existing_nid_front_key,
+            p.nid_back_key as existing_nid_back_key, p.selfie_key as existing_selfie_key,
+            p.profile_image_key as prior_profile_image_key
+          from mecopay_auth.account a
+          join mecopay_auth."user" u on u.id = a."userId"
+          left join mecopay_heart.profiles p on p.id = u.id
+          where a."providerId" = ${provider} and a."accountId" = ${accountId}
+            and a.login_scope = 'mother' and u.login_scope = 'mother'
+          limit 1
+        ), written as (
+          insert into mecopay_heart.profiles
+            (id, name, email, phone, phone_type, nationality, nid_number,
+             nid_front_key, nid_back_key, selfie_key, profile_image_key,
+             verification_status, rejection_reason, updated_at)
+          select user_id, coalesce(existing_name, ${name}), coalesce(existing_email, user_email),
+            coalesce(existing_phone, ${phone}), coalesce(existing_phone_type, ${phoneType}),
+            coalesce(existing_nationality, ${nationality}), coalesce(existing_nid_number, ${nidNumber.replace(/ /g, '')}),
+            coalesce(existing_nid_front_key, ${keys.nid_front || null}),
+            coalesce(existing_nid_back_key, ${keys.nid_back || null}),
+            coalesce(existing_selfie_key, ${keys.selfie || null}),
+            coalesce(${keys.profile_image || null}, prior_profile_image_key),
+            'under_review', null, now()
+          from account_identity
+          where ${profileImageRef} = '' or ${profileImageRef} = prior_profile_image_key
+          on conflict (id) do update set
+            name = coalesce(mecopay_heart.profiles.name, excluded.name),
+            email = coalesce(mecopay_heart.profiles.email, excluded.email),
+            phone = coalesce(excluded.phone, mecopay_heart.profiles.phone),
+            phone_type = coalesce(excluded.phone_type, mecopay_heart.profiles.phone_type),
+            nationality = coalesce(mecopay_heart.profiles.nationality, excluded.nationality),
+            nid_number = coalesce(mecopay_heart.profiles.nid_number, excluded.nid_number),
+            nid_front_key = coalesce(mecopay_heart.profiles.nid_front_key, excluded.nid_front_key),
+            nid_back_key = coalesce(mecopay_heart.profiles.nid_back_key, excluded.nid_back_key),
+            selfie_key = coalesce(mecopay_heart.profiles.selfie_key, excluded.selfie_key),
+            profile_image_key = coalesce(excluded.profile_image_key, mecopay_heart.profiles.profile_image_key),
+            verification_status = case when mecopay_heart.profiles.verification_status = 'verified' then 'verified' else 'under_review' end,
+            rejection_reason = null,
+            updated_at = now()
+          returning id, name, email, phone, phone_type, nationality,
+            verification_status, rejection_reason, nid_number,
+            nid_front_key, nid_back_key, selfie_key, profile_image_key
+        )
+        select written.*, account_identity.prior_profile_image_key,
+          (written.id is null and ${profileImageRef} <> '' and ${profileImageRef} is distinct from account_identity.prior_profile_image_key) as profile_image_reference_mismatch
+        from account_identity left join written on account_identity.user_id = written.id`;
+    if (rows[0]?.profile_image_reference_mismatch) throw new Error('PROFILE_IMAGE_REFERENCE_MISMATCH');
+    if (!rows[0]?.id) throw new Error('IDENTITY_MAPPING_NOT_FOUND');
 
     committed = true;
     const profile = {
       id: String(rows[0].id), name: rows[0].name, email: rows[0].email, phone: rows[0].phone, phone_type: rows[0].phone_type,
+      nationality: rows[0].nationality,
       verification_status: rows[0].verification_status, rejection_reason: rows[0].rejection_reason,
       nid_number: rows[0].nid_number, nid_front_key: rows[0].nid_front_key, nid_back_key: rows[0].nid_back_key,
       selfie_key: rows[0].selfie_key, profile_image_key: rows[0].profile_image_key
     } as Profile;
+    oldProfileImage = rows[0].prior_profile_image_key ? String(rows[0].prior_profile_image_key) : null;
 
     const storedKeys: Partial<Record<ImageField, string | null>> = {
       nid_front: profile.nid_front_key || null, nid_back: profile.nid_back_key || null,
@@ -308,7 +326,10 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
     const redundant = uploaded.filter(key => !Object.values(storedKeys).includes(key));
     await Promise.all(redundant.map(key => env.KYC_BUCKET.delete(key).catch(error => console.warn('[motherwrite] unused upload cleanup failed', error))));
 
-    await refreshProfileCache(identity.userId, profile);
+    if (keys.profile_image && oldProfileImage && oldProfileImage !== profile.profile_image_key) {
+      await env.KYC_BUCKET.delete(oldProfileImage).catch(error => console.warn('[motherwrite] old profile image cleanup failed', error));
+    }
+    await refreshProfileCache(profile.id, profile);
 
     // Only the first successful profile save adds the canonical profile/user ID to JWT.
     const token = claims.client_id ? null : await signJwt({ ...claims, sub: claims.sub, client_id: profile.id }, env);

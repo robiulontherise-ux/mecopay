@@ -1,5 +1,6 @@
 export type MotherWriteProfileInput = {
   name?: string;
+  nationality?: string;
   phone?: string;
   phone_type?: 'whatsapp' | 'telegram' | 'both';
   profile_image_ref?: string | null;
@@ -12,6 +13,7 @@ export type MotherWriteProfileInput = {
 
 export type MotherWriteProfile = {
   name: string | null;
+  nationality: string | null;
   phone: string | null;
   phone_type: string | null;
   profile_image_key: string | null;
@@ -44,7 +46,7 @@ export async function motherWriteProfile(
 
   const makeForm = () => {
     const form = new FormData();
-    for (const key of ['name', 'phone', 'phone_type', 'profile_image_ref', 'nid_number'] as const) {
+    for (const key of ['name', 'nationality', 'phone', 'phone_type', 'profile_image_ref', 'nid_number'] as const) {
       if (Object.prototype.hasOwnProperty.call(input, key) && input[key] !== undefined) {
         const value = input[key] || '';
         form.set(key, key === 'phone' ? value.replace(/[\s().-]/g, '') : value);

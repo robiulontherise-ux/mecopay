@@ -14,6 +14,7 @@ type Claims = Record<string, unknown> & { sub: string; exp: number; iat: number;
 type Sql = ((strings: TemplateStringsArray, ...values: unknown[]) => Promise<any[]>) & { unsafe: (query: string, values?: unknown[]) => Promise<any[]> };
 type Profile = Record<string, unknown> & {
   id: string;
+  nationality?: string | null;
   profile_image_key?: string | null;
   [key: string]: unknown;
 };
@@ -88,6 +89,7 @@ function identityFromSubject(sub: string) {
 function safeProfile(profile: Profile) {
   return {
     name: profile.name ?? null,
+    nationality: profile.nationality ?? null,
     phone: profile.phone ?? null,
     phone_type: profile.phone_type ?? null,
     profile_image_key: profile.profile_image_key ?? null,
@@ -107,7 +109,7 @@ async function readIdentityAndProfile(env: Env, claims: Claims): Promise<Identit
     let rows: any[];
     if (clientId) {
       const result = await client.query(`select p.id as user_id, p.email as user_email,
-        p.id as profile_id, p.name, p.email, p.phone, p.phone_type,
+        p.id as profile_id, p.name, p.email, p.phone, p.phone_type, p.nationality,
         p.verification_status, p.rejection_reason, p.profile_image_key
       from mecopay_heart.profiles p
         where p.id = $1 limit 1`, [clientId]);
@@ -115,7 +117,7 @@ async function readIdentityAndProfile(env: Env, claims: Claims): Promise<Identit
     } else {
       const { provider, accountId } = identityFromSubject(claims.sub);
       const result = await client.query(`select u.id as user_id, u.email as user_email,
-        p.id as profile_id, p.name, p.email, p.phone, p.phone_type,
+        p.id as profile_id, p.name, p.email, p.phone, p.phone_type, p.nationality,
         p.verification_status, p.rejection_reason, p.profile_image_key
       from mecopay_auth.account a
       join mecopay_auth."user" u on u.id = a."userId"
@@ -126,7 +128,7 @@ async function readIdentityAndProfile(env: Env, claims: Claims): Promise<Identit
     if (!rows[0]?.user_id) throw new Error('PROFILE_NOT_FOUND');
     const row = rows[0];
     const profile: Profile | null = row.profile_id ? {
-      id: String(row.profile_id), name: row.name, email: row.email, phone: row.phone, phone_type: row.phone_type,
+      id: String(row.profile_id), name: row.name, email: row.email, phone: row.phone, phone_type: row.phone_type, nationality: row.nationality,
       verification_status: row.verification_status, rejection_reason: row.rejection_reason, profile_image_key: row.profile_image_key
     } : null;
     return { userId: String(row.user_id), email: row.user_email || null, profile };

@@ -368,6 +368,7 @@ export default function DashboardShell() {
   // Profile States
   const [profileName, setProfileName] = useState<string>('');
   const [profilePhone, setProfilePhone] = useState<string>('');
+  const [nationality, setNationality] = useState<string>('');
   const [phoneCountryIso, setPhoneCountryIso] = useState<string>(defaultPhoneCountryIso);
   const [phoneCountryPrompt, setPhoneCountryPrompt] = useState(false);
   const selectedPhoneCountry = phoneCountryOptions.find((country) => country.iso === phoneCountryIso);
@@ -910,6 +911,7 @@ export default function DashboardShell() {
               : 'unverified';
             const submitted = vStatus !== 'unverified';
             setProfileName(dbProf.name || user.user_metadata?.full_name || '');
+            setNationality(dbProf.nationality || '');
             const storedPhone = splitStoredPhone(dbProf.phone || user.user_metadata?.phone || '');
             setPhoneCountryIso(storedPhone.countryIso);
             setProfilePhone(storedPhone.digits);
@@ -1393,6 +1395,7 @@ export default function DashboardShell() {
     try {
       const selectedPhoneCountry = phoneCountryOptions.find((country) => country.iso === phoneCountryIso);
       if (!selectedPhoneCountry) throw new Error(profileUiText('ফোনের দেশের কোড নির্বাচন করুন', 'Select a phone country code'));
+      if (!phoneCountryOptions.some((country) => country.name === nationality)) throw new Error(profileUiText('জাতীয়তা নির্বাচন করুন', 'Select your nationality'));
       const fullProfilePhone = `${selectedPhoneCountry.dialCode}${profilePhone.replace(/\D/g, '')}`;
       if (!hasSavedRequiredProfile) {
         if (!profileName.trim()) throw new Error(profileUiText('অনুগ্রহ করে আপনার পূর্ণ নাম প্রদান করুন', 'Please provide your full name'));
@@ -1404,7 +1407,7 @@ export default function DashboardShell() {
         throw new Error(profileUiText('প্রোফাইল ছবি বাধ্যতামূলক।', 'Profile picture is required.'));
       }
       const result = await motherWriteProfile({
-        name: profileName.trim(), phone: fullProfilePhone, phone_type: phoneType,
+        name: profileName.trim(), nationality, phone: fullProfilePhone, phone_type: phoneType,
         profile_image_ref: profileImageKey || null,
         nid_number: nidNumber.trim(),
         nid_front: !hasSavedRequiredProfile && nidFrontImage.startsWith('data:') ? await dataUrlToBlob(nidFrontImage) : null,
@@ -1420,6 +1423,7 @@ export default function DashboardShell() {
       // preview and never request their media URLs again.
       setNidFrontImage(''); setNidBackImage(''); setFaceImage('');
       setNidNumber(''); setIsNidLocked(true);
+      setNationality(result.profile?.nationality || nationality);
       setProfileImageKey(result.profile?.profile_image_key || '');
       if (profileImage.startsWith('data:') || result.profile?.profile_image_key) setProfileImage(motherWriteMedia('profile_image'));
       setHasSavedRequiredProfile(true);
@@ -1774,7 +1778,7 @@ export default function DashboardShell() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-400 mb-2">Full Name <span className="text-red-400">*</span></label>
-                  <input type="text" placeholder={profileCopy.fullNamePlaceholder} value={profileName} onChange={(e) => setProfileName(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors" />
+                  <input type="text" placeholder={profileCopy.fullNamePlaceholder} value={profileName} onChange={(e) => setProfileName(e.target.value)} disabled={hasSavedRequiredProfile} className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors disabled:opacity-60 disabled:cursor-not-allowed" />
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
@@ -1867,6 +1871,25 @@ export default function DashboardShell() {
                     {profileCopy.contactNote}
                   </p>
                 </div>
+              </div>
+
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-slate-400 mb-2">
+                  {profileUiText('National Identity / জাতীয়তা', 'National Identity / Nationality')} <span className="text-red-400">*</span>
+                </label>
+                <select
+                  aria-label="Nationality"
+                  required
+                  value={nationality}
+                  onChange={(e) => setNationality(e.target.value)}
+                  disabled={hasSavedRequiredProfile && Boolean(nationality)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <option value="">{profileUiText('দেশ নির্বাচন করুন', 'Select country')}</option>
+                  {phoneCountryOptions.map((country) => (
+                    <option key={country.iso} value={country.name}>{country.name}</option>
+                  ))}
+                </select>
               </div>
 
               {/* Identity Verification (first submission only; NID/selfie never return to the client) */}
