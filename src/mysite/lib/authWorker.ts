@@ -18,6 +18,23 @@ const REFRESH_SKEW_MS = 60_000;
 let refreshTimer: number | null = null;
 let refreshInFlight: Promise<NoCodeAuthSession | null> | null = null;
 
+const TERMINAL_SESSION_ERRORS = new Set([
+  "DEVICE_MISMATCH",
+  "SESSION_REPLACED",
+  "SESSION_REVOKED",
+  "UNAUTHENTICATED",
+  "SESSION_CONTEXT_INVALID",
+]);
+
+async function sessionErrorCode(response: Response): Promise<string | null> {
+  const payload = await response.clone().json().catch(() => ({}));
+  return typeof payload?.error === "string" ? payload.error : null;
+}
+
+function isTerminalSessionResponse(response: Response, errorCode: string | null): boolean {
+  return response.status === 401 || response.status === 403 || Boolean(errorCode && TERMINAL_SESSION_ERRORS.has(errorCode));
+}
+
 async function fetchNoCodeSession(): Promise<NoCodeAuthSession | null> {
   const response = await fetch("/api/auth/tenant/session", {
     method: "GET",
@@ -25,7 +42,12 @@ async function fetchNoCodeSession(): Promise<NoCodeAuthSession | null> {
     cache: "no-store",
     headers: { Accept: "application/json" },
   });
-  if (!response.ok) throw new Error(`AUTH_SESSION_${response.status}`);
+  if (!response.ok) {
+    const errorCode = await sessionErrorCode(response);
+    const error = new Error(errorCode || `AUTH_SESSION_${response.status}`);
+    if (isTerminalSessionResponse(response, errorCode)) (error as Error & { terminal?: boolean }).terminal = true;
+    throw error;
+  }
   const payload = await response.json() as NoCodeAuthSession | null;
   if (!payload?.session || !payload.user?.id) return null;
   return payload;
@@ -51,6 +73,8 @@ export async function refreshNoCodeAuthSession(options: { retryOnFailure?: boole
       body: "{}",
     });
     if (!response.ok) {
+      const errorCode = await sessionErrorCode(response);
+      if (isTerminalSessionResponse(response, errorCode)) return null;
       if (options.retryOnFailure && response.status >= 500) {
         throw new Error(`AUTH_REFRESH_${response.status}`);
       }
@@ -77,6 +101,7 @@ export async function getNoCodeAuthSession(): Promise<NoCodeAuthSession | null> 
     const session = await fetchNoCodeSession();
     if (session) { scheduleNoCodeRefresh(session); return session; }
   } catch (error) {
+    if ((error as Error & { terminal?: boolean })?.terminal) return null;
     console.warn("No-code Auth Worker session check failed; attempting refresh:", error);
   }
   return refreshNoCodeAuthSession({ retryOnFailure: true });

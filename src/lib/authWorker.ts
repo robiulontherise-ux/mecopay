@@ -20,6 +20,23 @@ const REFRESH_SKEW_MS = 60_000;
 let refreshTimer: number | null = null;
 let refreshInFlight: Promise<AuthWorkerSession | null> | null = null;
 
+const TERMINAL_SESSION_ERRORS = new Set([
+  'DEVICE_MISMATCH',
+  'SESSION_REPLACED',
+  'SESSION_REVOKED',
+  'MOTHER_LOGIN_REQUIRED',
+  'UNAUTHENTICATED',
+]);
+
+async function sessionErrorCode(response: Response): Promise<string | null> {
+  const payload = await response.clone().json().catch(() => ({}));
+  return typeof payload?.error === 'string' ? payload.error : null;
+}
+
+function isTerminalSessionResponse(response: Response, errorCode: string | null): boolean {
+  return response.status === 401 || response.status === 403 || Boolean(errorCode && TERMINAL_SESSION_ERRORS.has(errorCode));
+}
+
 function decodeBase64Url(value: string): Uint8Array {
   const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4);
   const binary = atob(padded);
@@ -82,7 +99,12 @@ async function fetchMotherSession(): Promise<AuthWorkerSession | null> {
     cache: 'no-store',
     headers: { Accept: 'application/json' },
   });
-  if (!response.ok) throw new Error(`AUTH_SESSION_${response.status}`);
+  if (!response.ok) {
+    const errorCode = await sessionErrorCode(response);
+    const error = new Error(errorCode || `AUTH_SESSION_${response.status}`);
+    if (isTerminalSessionResponse(response, errorCode)) (error as Error & { terminal?: boolean }).terminal = true;
+    throw error;
+  }
   const payload = await response.json() as AuthWorkerSession | null;
   if (!payload?.session || !payload.user?.id) return null;
   return payload;
@@ -122,6 +144,8 @@ export async function refreshAuthWorkerSession(options: { retryOnFailure?: boole
           console.warn('Mother MFA verification was not completed:', error);
         }
       }
+      const errorCode = typeof pending?.error === 'string' ? pending.error : null;
+      if (isTerminalSessionResponse(response, errorCode)) return null;
       if (options.retryOnFailure && response.status >= 500) {
         throw new Error(`AUTH_REFRESH_${response.status}`);
       }
@@ -155,6 +179,7 @@ export async function getAuthWorkerSession(): Promise<AuthWorkerSession | null> 
       return session;
     }
   } catch (error) {
+    if ((error as Error & { terminal?: boolean })?.terminal) return null;
     // A transient network/server error is not proof of logout; try the refresh source once.
     console.warn('Auth Worker session check failed; attempting refresh:', error);
   }

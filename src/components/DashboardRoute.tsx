@@ -16,10 +16,10 @@ export default function DashboardRoute() {
       })
       .catch((error) => {
         console.error('Auth Worker dashboard check failed:', error);
-        // A network/Worker failure is not an explicit sign-out. The shared auth
-        // helper already attempts the post-login JWT refresh; keep the route
-        // mounted rather than converting a transient failure into a logout.
-        if (isMounted) setAuthenticated(true);
+        // Fail closed: a missing or rejected Auth Worker session must never
+        // leave the dashboard mounted. The helper already retries transient
+        // refresh failures before reaching this guard.
+        if (isMounted) setAuthenticated(false);
       })
       .finally(() => {
         if (isMounted) setLoading(false);
