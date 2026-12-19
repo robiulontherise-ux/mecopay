@@ -340,8 +340,9 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
     if (keys.profile_image && oldProfileImage && oldProfileImage !== profile.profile_image_key) {
       await env.KYC_BUCKET.delete(oldProfileImage).catch(error => console.warn('[motherwrite] old profile image cleanup failed', error));
     }
-    const profileProjection = safeProfile(profile);
-    await env.CLIENT_INFO.put(clientInfoKey(profile.id), JSON.stringify(profileProjection));
+    // KV keeps the complete profile record, including private verification fields.
+    // Cache and client responses continue to use only the safe frontend projection.
+    await env.CLIENT_INFO.put(clientInfoKey(profile.id), JSON.stringify(profile));
     if (isUpdate) await refreshProfileCache(profile.id, profile);
     else await putProfileCache(profile.id, profile);
 

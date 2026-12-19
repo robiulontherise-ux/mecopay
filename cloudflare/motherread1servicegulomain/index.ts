@@ -116,14 +116,16 @@ async function readIdentityAndProfile(env: Env, claims: Claims): Promise<Identit
     return { userId: clientId, email: null, profile: { ...projection, id: clientId }, profileCache: 'hit' };
   }
 
-  const projection = await env.CLIENT_INFO.get(clientInfoKey(clientId), 'json') as Record<string, unknown> | null;
-  if (!projection) return { userId: clientId, email: null, profile: null, profileCache: 'miss' };
+  const stored = await env.CLIENT_INFO.get(clientInfoKey(clientId), 'json') as Record<string, unknown> | null;
+  if (!stored) return { userId: clientId, email: null, profile: null, profileCache: 'miss' };
 
-  const cacheResponse = new Response(JSON.stringify(projection), {
+  const profile = { ...stored, id: clientId } as Profile;
+  const publicProjection = safeProfile(profile);
+  const cacheResponse = new Response(JSON.stringify(publicProjection), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store', 'x-mecopay-profile-cache': 'worker' }
   });
   await caches.default.put(profileCacheKey(clientId), cacheResponse);
-  return { userId: clientId, email: null, profile: { ...projection, id: clientId }, profileCache: 'miss' };
+  return { userId: clientId, email: null, profile, profileCache: 'miss' };
 }
 async function getIdentity(env: Env, claims: Claims) {
   return readIdentityAndProfile(env, claims);
