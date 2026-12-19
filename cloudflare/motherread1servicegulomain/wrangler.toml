@@ -6,6 +6,10 @@ workers_dev = false
 preview_urls = false
 routes = [{ pattern = "mecopay.space/api/mother-read*", zone_name = "mecopay.space" }]
 
+[[kv_namespaces]]
+binding = "CLIENT_INFO"
+id = "913505c15d2a44afa16fab3fcfe2cc14"
+
 [vars]
 BETTER_AUTH_URL = "https://mecopay.space"
 ALLOWED_ORIGIN = "https://mecopay.space"

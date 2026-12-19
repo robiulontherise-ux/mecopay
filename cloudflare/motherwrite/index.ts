@@ -3,6 +3,7 @@ import { PHONE_COUNTRIES } from '../../src/lib/phoneCountries';
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
+  CLIENT_INFO: KVNamespace;
   KYC_BUCKET: R2Bucket;
   BRAND_MEDIA: R2Bucket;
   MOTHERWRITE_GATE: DurableObjectNamespace;
@@ -150,6 +151,10 @@ function profileCacheKey(userId: string) {
   return new Request(`https://mecopay.space/__mother-profile-cache/${encodeURIComponent(userId)}`);
 }
 
+function clientInfoKey(userId: string) {
+  return `client_id;${userId}`;
+}
+
 async function refreshProfileCache(userId: string, profile: Profile) {
   await caches.default.delete(profileCacheKey(userId));
   const response = new Response(JSON.stringify(safeProfile(profile)), {
@@ -200,13 +205,21 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
     if (!PHONE_TYPES.includes(phoneType)) throw new Error('PHONE_TYPE_INVALID');
     if (!/^\d{6,20}$/.test(nidNumber.replace(/ /g, ''))) throw new Error('NID_NUMBER_INVALID');
   } else {
-    if (!NATIONALITY_NAMES.has(nationality)) throw new Error('NATIONALITY_INVALID');
+    if (name && name.length > 160) throw new Error('NAME_INVALID');
+    if (nationality && !NATIONALITY_NAMES.has(nationality)) throw new Error('NATIONALITY_INVALID');
     if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error('PHONE_INVALID');
     if (phoneType && !PHONE_TYPES.includes(phoneType)) throw new Error('PHONE_TYPE_INVALID');
   }
 
   const files = Object.fromEntries(IMAGE_FIELDS.map(field => [field, image(form, field)])) as Record<ImageField, File | null>;
   for (const field of IMAGE_FIELDS) validateImage(files[field], field);
+
+  let existingProfileImageKey: string | null = null;
+  if (isUpdate && files.profile_image) {
+    const existing = await sql`select profile_image_key from mecopay_heart.profiles where id = ${claimedClientId} limit 1`;
+    existingProfileImageKey = existing[0]?.profile_image_key ? String(existing[0].profile_image_key) : null;
+    if (profileImageRef && profileImageRef !== existingProfileImageKey) throw new Error('PROFILE_IMAGE_REFERENCE_MISMATCH');
+  }
 
   if (!isUpdate) {
     if (!files.profile_image) throw new Error('PROFILE_IMAGE_REQUIRED');
@@ -224,7 +237,9 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
     for (const field of IMAGE_FIELDS) {
       const file = files[field];
       if (!file) continue;
-      const key = `kyc/${safePart(provider)}/${safePart(accountId)}/${field}-${crypto.randomUUID()}.${extension(file.type)}`;
+      const key = field === 'profile_image' && isUpdate && existingProfileImageKey
+        ? existingProfileImageKey
+        : `kyc/${safePart(provider)}/${safePart(accountId)}/${field}-${crypto.randomUUID()}.${extension(file.type)}`;
       await env.KYC_BUCKET.put(key, file.stream(), { httpMetadata: { contentType: file.type }, customMetadata: { account: accountId, field } });
       keys[field] = key;
       uploaded.push(key);
@@ -239,9 +254,10 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
           where p.id = ${claimedClientId}
         ), updated as (
           update mecopay_heart.profiles p
-          set phone = coalesce(nullif(${phone}, ''), p.phone),
+          set name = coalesce(nullif(${name}, ''), p.name),
+              phone = coalesce(nullif(${phone}, ''), p.phone),
               phone_type = coalesce(nullif(${phoneType}, ''), p.phone_type),
-              nationality = coalesce(p.nationality, nullif(${nationality}, '')),
+              nationality = coalesce(nullif(${nationality}, ''), p.nationality),
               profile_image_key = coalesce(${keys.profile_image || null}, p.profile_image_key),
               verification_status = case when p.verification_status = 'verified' then 'verified' else 'under_review' end,
               rejection_reason = null,
@@ -329,6 +345,8 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
     if (keys.profile_image && oldProfileImage && oldProfileImage !== profile.profile_image_key) {
       await env.KYC_BUCKET.delete(oldProfileImage).catch(error => console.warn('[motherwrite] old profile image cleanup failed', error));
     }
+    const profileProjection = safeProfile(profile);
+    await env.CLIENT_INFO.put(clientInfoKey(profile.id), JSON.stringify(profileProjection));
     await refreshProfileCache(profile.id, profile);
 
     // Only the first successful profile save adds the canonical profile/user ID to JWT.

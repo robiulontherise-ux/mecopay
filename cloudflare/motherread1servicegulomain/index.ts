@@ -1,8 +1,8 @@
 import { neon } from '@neondatabase/serverless';
-import { Client } from 'pg';
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
+  CLIENT_INFO: KVNamespace;
   kyc: R2Bucket;
   BRAND_MEDIA: R2Bucket;
   BETTER_AUTH_URL?: string;
@@ -18,7 +18,7 @@ type Profile = Record<string, unknown> & {
   profile_image_key?: string | null;
   [key: string]: unknown;
 };
-type Identity = { userId: string; email: string | null; profile: Profile | null };
+type Identity = { userId: string; email: string | null; profile: Profile | null; profileCache: 'hit' | 'miss' | 'no-client-id' };
 
 const COOKIE = '__Host-mecopay_jwt';
 const AUTH_JWT_KID = 'authworker-es256-1';
@@ -98,43 +98,32 @@ function safeProfile(profile: Profile) {
   };
 }
 
+function profileCacheKey(userId: string) {
+  return new Request(`https://mecopay.space/__mother-profile-cache/${encodeURIComponent(userId)}`);
+}
+
+function clientInfoKey(userId: string) {
+  return `client_id;${userId}`;
+}
+
 async function readIdentityAndProfile(env: Env, claims: Claims): Promise<Identity> {
-  // Primary path: the Auth JWT carries client_id (added by MotherWrite on first save).
-  // Fallback: a freshly issued login JWT has no client_id yet, so resolve the same
-  // profile through the account mapping. This keeps returning users readable.
-  const client = new Client({ connectionString: env.HYPERDRIVE.connectionString });
-  await client.connect();
-  try {
-    const clientId = clientIdFromClaims(claims);
-    let rows: any[];
-    if (clientId) {
-      const result = await client.query(`select p.id as user_id, p.email as user_email,
-        p.id as profile_id, p.name, p.email, p.phone, p.phone_type, p.nationality,
-        p.verification_status, p.rejection_reason, p.profile_image_key
-      from mecopay_heart.profiles p
-        where p.id = $1 limit 1`, [clientId]);
-      rows = result.rows;
-    } else {
-      const { provider, accountId } = identityFromSubject(claims.sub);
-      const result = await client.query(`select u.id as user_id, u.email as user_email,
-        p.id as profile_id, p.name, p.email, p.phone, p.phone_type, p.nationality,
-        p.verification_status, p.rejection_reason, p.profile_image_key
-      from mecopay_auth.account a
-      join mecopay_auth."user" u on u.id = a."userId"
-      left join mecopay_heart.profiles p on p.id = u.id
-        where a."providerId" = $1 and a."accountId" = $2 limit 1`, [provider, accountId]);
-      rows = result.rows;
-    }
-    if (!rows[0]?.user_id) throw new Error('PROFILE_NOT_FOUND');
-    const row = rows[0];
-    const profile: Profile | null = row.profile_id ? {
-      id: String(row.profile_id), name: row.name, email: row.email, phone: row.phone, phone_type: row.phone_type, nationality: row.nationality,
-      verification_status: row.verification_status, rejection_reason: row.rejection_reason, profile_image_key: row.profile_image_key
-    } : null;
-    return { userId: String(row.user_id), email: row.user_email || null, profile };
-  } finally {
-    await client.end();
+  const clientId = clientIdFromClaims(claims);
+  if (!clientId) return { userId: '', email: null, profile: null, profileCache: 'no-client-id' };
+
+  const cached = await caches.default.match(profileCacheKey(clientId));
+  if (cached) {
+    const projection = await cached.json() as Record<string, unknown>;
+    return { userId: clientId, email: null, profile: { ...projection, id: clientId }, profileCache: 'hit' };
   }
+
+  const projection = await env.CLIENT_INFO.get(clientInfoKey(clientId), 'json') as Record<string, unknown> | null;
+  if (!projection) return { userId: clientId, email: null, profile: null, profileCache: 'miss' };
+
+  const cacheResponse = new Response(JSON.stringify(projection), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store', 'x-mecopay-profile-cache': 'worker' }
+  });
+  await caches.default.put(profileCacheKey(clientId), cacheResponse);
+  return { userId: clientId, email: null, profile: { ...projection, id: clientId }, profileCache: 'miss' };
 }
 async function getIdentity(env: Env, claims: Claims) {
   return readIdentityAndProfile(env, claims);
@@ -250,7 +239,7 @@ async function brandImage(request: Request, env: Env, claims: Claims, brandId: s
 async function session(request: Request, env: Env, claims: Claims) {
   const identity = await getIdentity(env, claims);
   const headers = new Headers(originHeaders(request, env));
-  headers.set('x-mecopay-profile-cache', 'bypass');
+  headers.set('x-mecopay-profile-cache', identity.profileCache);
   return json(identity.profile ? safeProfile(identity.profile) : null, 200, headers);
 }
 async function media(request: Request, env: Env, claims: Claims) {
