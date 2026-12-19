@@ -155,12 +155,16 @@ function clientInfoKey(userId: string) {
   return `client_id;${userId}`;
 }
 
-async function refreshProfileCache(userId: string, profile: Profile) {
-  await caches.default.delete(profileCacheKey(userId));
+async function putProfileCache(userId: string, profile: Profile) {
   const response = new Response(JSON.stringify(safeProfile(profile)), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store', 'x-mecopay-profile-cache': 'worker' }
   });
   await caches.default.put(profileCacheKey(userId), response);
+}
+
+async function refreshProfileCache(userId: string, profile: Profile) {
+  await caches.default.delete(profileCacheKey(userId));
+  await putProfileCache(userId, profile);
 }
 
 async function readIdentityAndProfile(sql: Sql, claims: Claims): Promise<Identity> {
@@ -194,7 +198,6 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
   const nidNumber = text(form, 'nid_number');
   const profileImageRef = text(form, 'profile_image_ref');
 
-  const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
   const claimedClientId = typeof claims.client_id === 'string' ? claims.client_id.trim() : '';
   const isUpdate = Boolean(claimedClientId);
 
@@ -214,10 +217,13 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
   const files = Object.fromEntries(IMAGE_FIELDS.map(field => [field, image(form, field)])) as Record<ImageField, File | null>;
   for (const field of IMAGE_FIELDS) validateImage(files[field], field);
 
+  let existingProfile: Profile | null = null;
   let existingProfileImageKey: string | null = null;
-  if (isUpdate && files.profile_image) {
-    const existing = await sql`select profile_image_key from mecopay_heart.profiles where id = ${claimedClientId} limit 1`;
-    existingProfileImageKey = existing[0]?.profile_image_key ? String(existing[0].profile_image_key) : null;
+  if (isUpdate) {
+    const stored = await env.CLIENT_INFO.get(clientInfoKey(claimedClientId), 'json') as Record<string, unknown> | null;
+    if (!stored) throw new Error('PROFILE_NOT_FOUND');
+    existingProfile = { ...stored, id: claimedClientId } as Profile;
+    existingProfileImageKey = existingProfile.profile_image_key ? String(existingProfile.profile_image_key) : null;
     if (profileImageRef && profileImageRef !== existingProfileImageKey) throw new Error('PROFILE_IMAGE_REFERENCE_MISMATCH');
   }
 
@@ -233,7 +239,10 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
   const uploaded: string[] = [];
   let committed = false;
   let oldProfileImage: string | null = null;
+  let profile: Profile;
   try {
+    if (claims.exp <= Math.floor(Date.now() / 1000)) throw new Error('TOKEN_EXPIRED');
+
     for (const field of IMAGE_FIELDS) {
       const file = files[field];
       if (!file) continue;
@@ -245,35 +254,21 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
       uploaded.push(key);
     }
 
-    if (claims.exp <= Math.floor(Date.now() / 1000)) throw new Error('TOKEN_EXPIRED');
-
-    const rows = isUpdate
-      ? await sql`with old_profile as materialized (
-          select p.profile_image_key
-          from mecopay_heart.profiles p
-          where p.id = ${claimedClientId}
-        ), updated as (
-          update mecopay_heart.profiles p
-          set name = coalesce(nullif(${name}, ''), p.name),
-              phone = coalesce(nullif(${phone}, ''), p.phone),
-              phone_type = coalesce(nullif(${phoneType}, ''), p.phone_type),
-              nationality = coalesce(nullif(${nationality}, ''), p.nationality),
-              profile_image_key = coalesce(${keys.profile_image || null}, p.profile_image_key),
-              verification_status = case when p.verification_status = 'verified' then 'verified' else 'under_review' end,
-              rejection_reason = null,
-              updated_at = now()
-          from old_profile
-          where p.id = ${claimedClientId}
-            and (${profileImageRef} = '' or ${profileImageRef} = old_profile.profile_image_key)
-          returning p.id, p.name, p.email, p.phone, p.phone_type, p.nationality,
-            p.verification_status, p.rejection_reason, p.nid_number,
-            p.nid_front_key, p.nid_back_key, p.selfie_key, p.profile_image_key,
-            old_profile.profile_image_key as prior_profile_image_key
-        )
-        select updated.*,
-          (updated.id is null and ${profileImageRef} <> '' and ${profileImageRef} is distinct from old_profile.profile_image_key) as profile_image_reference_mismatch
-        from old_profile left join updated on true`
-      : await sql`with account_identity as materialized (
+    if (isUpdate) {
+      if (!existingProfile) throw new Error('PROFILE_NOT_FOUND');
+      profile = {
+        ...existingProfile,
+        id: claimedClientId,
+        name: name || existingProfile.name || null,
+        phone: phone || existingProfile.phone || null,
+        phone_type: phoneType || existingProfile.phone_type || null,
+        nationality: nationality || existingProfile.nationality || null,
+        profile_image_key: keys.profile_image || existingProfile.profile_image_key || null
+      } as Profile;
+      committed = true;
+    } else {
+      const sql = neon(env.HYPERDRIVE.connectionString) as unknown as Sql;
+      const rows = await sql`with account_identity as materialized (
           select u.id as user_id, u.email as user_email,
             p.name as existing_name, p.email as existing_email, p.phone as existing_phone,
             p.phone_type as existing_phone_type, p.nationality as existing_nationality,
@@ -322,18 +317,18 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
         select written.*, account_identity.prior_profile_image_key,
           (written.id is null and ${profileImageRef} <> '' and ${profileImageRef} is distinct from account_identity.prior_profile_image_key) as profile_image_reference_mismatch
         from account_identity left join written on account_identity.user_id = written.id`;
-    if (rows[0]?.profile_image_reference_mismatch) throw new Error('PROFILE_IMAGE_REFERENCE_MISMATCH');
-    if (!rows[0]?.id) throw new Error('IDENTITY_MAPPING_NOT_FOUND');
-
-    committed = true;
-    const profile = {
-      id: String(rows[0].id), name: rows[0].name, email: rows[0].email, phone: rows[0].phone, phone_type: rows[0].phone_type,
-      nationality: rows[0].nationality,
-      verification_status: rows[0].verification_status, rejection_reason: rows[0].rejection_reason,
-      nid_number: rows[0].nid_number, nid_front_key: rows[0].nid_front_key, nid_back_key: rows[0].nid_back_key,
-      selfie_key: rows[0].selfie_key, profile_image_key: rows[0].profile_image_key
-    } as Profile;
-    oldProfileImage = rows[0].prior_profile_image_key ? String(rows[0].prior_profile_image_key) : null;
+      if (rows[0]?.profile_image_reference_mismatch) throw new Error('PROFILE_IMAGE_REFERENCE_MISMATCH');
+      if (!rows[0]?.id) throw new Error('IDENTITY_MAPPING_NOT_FOUND');
+      profile = {
+        id: String(rows[0].id), name: rows[0].name, email: rows[0].email, phone: rows[0].phone, phone_type: rows[0].phone_type,
+        nationality: rows[0].nationality,
+        verification_status: rows[0].verification_status, rejection_reason: rows[0].rejection_reason,
+        nid_number: rows[0].nid_number, nid_front_key: rows[0].nid_front_key, nid_back_key: rows[0].nid_back_key,
+        selfie_key: rows[0].selfie_key, profile_image_key: rows[0].profile_image_key
+      } as Profile;
+      oldProfileImage = rows[0].prior_profile_image_key ? String(rows[0].prior_profile_image_key) : null;
+      committed = true;
+    }
 
     const storedKeys: Partial<Record<ImageField, string | null>> = {
       nid_front: profile.nid_front_key || null, nid_back: profile.nid_back_key || null,
@@ -347,7 +342,8 @@ async function saveProfile(request: Request, env: Env, claims: Claims) {
     }
     const profileProjection = safeProfile(profile);
     await env.CLIENT_INFO.put(clientInfoKey(profile.id), JSON.stringify(profileProjection));
-    await refreshProfileCache(profile.id, profile);
+    if (isUpdate) await refreshProfileCache(profile.id, profile);
+    else await putProfileCache(profile.id, profile);
 
     // Only the first successful profile save adds the canonical profile/user ID to JWT.
     const token = claims.client_id ? null : await signJwt({ ...claims, sub: claims.sub, client_id: profile.id }, env);
