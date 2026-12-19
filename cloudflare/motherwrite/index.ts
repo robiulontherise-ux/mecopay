@@ -152,7 +152,7 @@ function profileCacheKey(userId: string) {
 }
 
 function clientInfoKey(userId: string) {
-  return `client_id;${userId}`;
+  return `client_id:${userId}`;
 }
 
 async function putProfileCache(userId: string, profile: Profile) {

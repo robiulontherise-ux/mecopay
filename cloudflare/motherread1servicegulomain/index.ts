@@ -103,7 +103,7 @@ function profileCacheKey(userId: string) {
 }
 
 function clientInfoKey(userId: string) {
-  return `client_id;${userId}`;
+  return `client_id:${userId}`;
 }
 
 async function readIdentityAndProfile(env: Env, claims: Claims): Promise<Identity> {
